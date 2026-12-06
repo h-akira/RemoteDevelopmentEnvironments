@@ -1,0 +1,105 @@
+# プロジェクト管理
+
+`dev-operator` は VM 上でプロジェクトを管理するコマンドです。作業を始める前に、手元のターミナルから `ssh oci-dev` でホストに入ります。ホストへの接続方法は[初回の SSH 接続](02_ssh_connection.md)を参照してください。
+
+| 操作 | ホストで実行するコマンド |
+|---|---|
+| 作成 | `dev-operator create <プロジェクト名>` |
+| 一覧 | `dev-operator list` |
+| 起動 | `dev-operator start <プロジェクト名>` |
+| 停止 | `dev-operator stop <プロジェクト名>` |
+| 一括起動 | `dev-operator start --all` |
+| 一括停止 | `dev-operator stop --all` |
+| 一括起動の対象を設定 | `dev-operator autostart <プロジェクト名> on` または `off` |
+| 削除 | `dev-operator delete <プロジェクト名>` |
+
+## プロジェクトを作る
+
+ホストで実行します。ここでは `hoge-project` をプロジェクト名に使います。
+
+```sh
+dev-operator create hoge-project
+```
+
+コマンドはプロジェクトを `/srv/dev-data/projects.yaml` に登録し、専用の作業ディレクトリ、ネットワーク、開発コンテナを作成します。作成したプロジェクトは一括起動の対象に入り、起動後に SSH 設定が表示されます。
+
+1. 表示された `Host hoge-project` の設定を**手元の PC** の `~/.ssh/config` に追加します。プロジェクトへの SSH にも、ホストと同じ既存の秘密鍵を使います。
+2. 手元で `ssh hoge-project` を実行して接続を確認します。
+3. 接続できたら、[ターミナルや VS Code で開発](04_development.md)を始めます。
+
+## プロジェクトを確認する
+
+ホストで実行すると、プロジェクト名、稼働状態、一括起動の対象かどうか、保存先に使うランダム ID、SSH ポートを確認できます。
+
+```sh
+dev-operator list
+```
+
+作業を始める前に対象の稼働状態を確認したり、使っていないプロジェクトを探したりするときに使います。
+
+## プロジェクトを起動・停止する
+
+停止中のプロジェクトで作業を再開するには、ホストで起動します。起動後は手元の PC から既存の SSH 設定で接続できます。
+
+```sh
+dev-operator start hoge-project
+```
+
+しばらく使わないプロジェクトは、`/workspace` に作業を保存してから、ホストで停止します。
+
+```sh
+dev-operator stop hoge-project
+```
+
+停止すると対象プロジェクトの SSH 接続と開発アプリが終了します。作業データと SSH 設定はそのまま使えます。停止中のプロジェクトを次回の VM 起動からも外す場合は、[一括起動の対象を設定](#一括起動の対象を設定する)してください。
+
+## プロジェクトをまとめて起動・停止する
+
+一括起動の対象になっているプロジェクトをまとめて起動します。
+
+```sh
+dev-operator start --all
+```
+
+すべての開発コンテナを停止するときは、作業を保存してから実行します。一括起動の対象外で手動起動したコンテナも停止します。Forgejo は VM の稼働中は動き続けます。
+
+```sh
+dev-operator stop --all
+```
+
+一括停止したあとも、次の一括起動や VM 起動では同じ設定に従ってプロジェクトが起動します。
+
+## 一括起動の対象を設定する
+
+次のコマンドで `hoge-project` を対象から外します。対象に加えるときは `on` を指定します。設定は `start --all` と VM 起動時に共通で使います。設定を切り替えた時点では、稼働中のコンテナは動き続けます。
+
+```sh
+dev-operator autostart hoge-project off
+```
+
+## マスター YAML を直接編集する
+
+ホストの `/srv/dev-data/projects.yaml` を編集して、一括起動の対象を切り替えたり、新しいプロジェクトを登録したりできます。`autostart` を `true` にすると対象に入り、`false` にすると個別に起動できます。
+
+```yaml
+projects:
+  hoge-project:
+    id: "a8d4c2e719f0"
+    ssh_port: 22001
+    autostart: true
+  topic-project:
+    autostart: false
+```
+
+新規登録の `topic-project` のように `id` と `ssh_port` を省略すると、初回起動時に割り当てられ、同じ YAML に保存されます。既存の `id` と `ssh_port` は作業ディレクトリと SSH 接続に使うため、そのままにします。編集した設定は次の個別起動、一括起動、VM 起動で読み込まれます。新規登録したプロジェクトの SSH 設定は `dev-operator start topic-project` で表示できます。
+
+## プロジェクトを削除する
+
+対象の開発を終えたら、ホストで一覧を確認してから、削除するプロジェクト名を指定します。
+
+```sh
+dev-operator list
+dev-operator delete hoge-project
+```
+
+コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データとバックアップは残ります。不要になった接続名は、手元の `~/.ssh/config` から該当する `Host` 項目を整理できます。

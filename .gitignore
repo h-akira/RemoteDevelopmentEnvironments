@@ -1,0 +1,9 @@
+/oci.local.json
+/pre-research/
+/tmp/
+__pycache__/
+*.py[cod]
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json

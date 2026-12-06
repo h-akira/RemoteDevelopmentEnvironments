@@ -1,0 +1,31 @@
+# 初回の SSH 接続
+
+[環境の作成](01_environment_setup.md)を済ませたら、自宅回線から手元の PC で開発環境のホストに接続します。VM のログインユーザー名は `dev-admin` です。
+
+## 接続先を確認する
+
+`make apply` または `make outputs` で表示された `public_ipv4` をコピーします。OCI コンソールの「コンピュート」→「インスタンス」→ 対象 VM の「インスタンス・アクセス」欄でも確認できます。 [OCI の接続手順](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/connect-to-linux-instance.htm)
+
+## 手元の SSH 設定に追加する
+
+手元の `~/.ssh/config` に以下を追加します。`HostName` に `public_ipv4`、`IdentityFile` に環境作成時に指定した公開鍵に対応する秘密鍵のパスを入れます。既存の `Host oci-dev` がある場合は、その項目を編集します。
+
+```sshconfig
+Host oci-dev
+  HostName <VMのパブリックIPv4アドレス>
+  User dev-admin
+  IdentityFile <手元の秘密鍵ファイルのパス>
+  IdentitiesOnly yes
+```
+
+## 接続を確かめる
+
+手元のターミナルで実行します。
+
+```sh
+ssh oci-dev
+```
+
+初回接続では、表示されたホスト鍵の指紋を、OCI コンソールの VM のコンソール履歴に出力された指紋と照合します。 [OCI のコンソール履歴](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/displayingconsole.htm)
+
+接続した直後は、ホスト上で `cloud-init status --wait` を実行して初回設定の完了を確認します。そのあと、ホスト上で[プロジェクトを作成](03_project_management.md#プロジェクトを作る)できます。
