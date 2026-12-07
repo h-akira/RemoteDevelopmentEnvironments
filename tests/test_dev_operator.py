@@ -66,11 +66,54 @@ class OperatorTests(unittest.TestCase):
     project = Project("limited", id="aaaaaaaaaaaa", ssh_port=22001)
     existing = {"HostConfig": {"PortBindings": {"22/tcp": [{"HostIp": "127.0.0.1", "HostPort": "22001"}]}}, "State": {"Running": True}}
     for container, command in ((None, "create"), (existing, "update")):
-      with self.subTest(command=command), patch.object(runtime, "prepare_workspace", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[{}, container]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
+      with self.subTest(command=command), patch.object(runtime, "prepare_project", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[container, {}]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
         runtime.start(project)
         arguments = next(call.args for call in docker.call_args_list if call.args[0] == command)
         for flag, value in (("--memory", "2g"), ("--memory-swap", "2g"), ("--cpus", "0.75"), ("--pids-limit", "512")):
           self.assertEqual(arguments[arguments.index(flag) + 1], value)
+
+  def test_start_prepares_project_storage_and_preserves_codex_settings(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    storage = self.root / "projects" / project.id
+    config = storage / "codex" / "config.toml"
+    with patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker"), patch.object(runtime, "wait_for_ssh"):
+      runtime.start(project)
+      for name in ("workspace", "claude", "codex"):
+        self.assertTrue((storage / name).is_dir(), name)
+      self.assertEqual(config.read_text(), 'cli_auth_credentials_store = "file"\n')
+      self.assertEqual(config.stat().st_mode & 0o777, 0o600)
+      config.write_text('cli_auth_credentials_store = "file"\nmodel = "custom-model"\n')
+      runtime.start(project)
+    self.assertIn('model = "custom-model"', config.read_text())
+
+  def test_start_refuses_symlink_as_project_storage(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    storage = self.root / "projects" / project.id
+    storage.mkdir(parents=True)
+    other_project = self.root / "projects" / "bbbbbbbbbbbb"
+    other_project.mkdir()
+    (storage / "codex").symlink_to(other_project, target_is_directory=True)
+    with patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"), self.assertRaises(ProjectError):
+      runtime.start(project)
+    docker.assert_not_called()
+    self.assertEqual(list(other_project.iterdir()), [])
+
+  def test_restart_uses_existing_container_mounts(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    storage = self.root / "projects" / project.id
+    storage.mkdir(parents=True)
+    (storage / "codex").symlink_to(self.root, target_is_directory=True)
+    container = {
+      "HostConfig": {"PortBindings": {"22/tcp": [{"HostIp": "127.0.0.1", "HostPort": "22001"}]}},
+      "State": {"Running": False},
+    }
+    with patch.object(runtime, "inspect", return_value=container), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
+      runtime.start(project)
+    docker.assert_called_with("start", "common-dev-aaaaaaaaaaaa")
+    self.assertFalse((storage / "workspace").exists())
 
   def test_invalid_registry_leaves_runtime_untouched(self):
     for broken in (
@@ -125,7 +168,7 @@ class OperatorTests(unittest.TestCase):
   def test_delete_keeps_workspace(self):
     self.assertEqual(self.invoke("create", "sample")[0], 0)
     before = self.load()["sample"]
-    data = self.root / "projects" / before["id"]
+    data = self.root / "projects" / before["id"] / "workspace"
     data.mkdir(parents=True)
     (data / "work.txt").write_text("keep")
     self.assertEqual(self.invoke("delete", "sample")[0], 0)

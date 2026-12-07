@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,11 @@ from .registry import Project, ProjectError
 LABEL = "io.common-development.project-id"
 DEVELOPER_ID = 10001
 CONTAINER_LIMITS = ("--memory", "2g", "--memory-swap", "2g", "--cpus", "0.75", "--pids-limit", "512")
+PROJECT_MOUNTS = (
+  ("workspace", "/workspace"),
+  ("claude", "/home/developer/.claude"),
+  ("codex", "/home/developer/.codex"),
+)
 
 
 class Runtime:
@@ -63,17 +69,44 @@ class Runtime:
     container = self.inspect("container", project)
     return container is not None and container["State"]["Running"]
 
-  def prepare_workspace(self, project: Project) -> tuple[Path, Path]:
+  @staticmethod
+  def prepare_directory(path: Path) -> os.stat_result:
+    if path.is_symlink():
+      raise ProjectError(f"保存先にシンボリックリンクは使用できません。{path}")
+    path.mkdir(mode=0o700, exist_ok=True)
+    return path.stat()
+
+  @staticmethod
+  def seed_codex_config(storage: Path) -> None:
+    config = storage / "codex" / "config.toml"
+    if config.exists() or config.is_symlink():
+      return
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=storage) as initial:
+      initial.write('cli_auth_credentials_store = "file"\n')
+      initial.flush()
+      if os.geteuid() == 0:
+        os.fchown(initial.fileno(), DEVELOPER_ID, DEVELOPER_ID)
+      try:
+        os.link(initial.name, config)
+      except FileExistsError:
+        pass
+
+  def prepare_project(self, project: Project) -> tuple[Path, Path]:
     name = self.resource_name(project)
     assert project.id is not None
-    workspace = self.root / "projects" / project.id
-    try:
-      workspace.mkdir(parents=True)
-    except FileExistsError:
-      if not workspace.is_dir() or workspace.is_symlink():
-        raise ProjectError(f"プロジェクト {project.name} の作業ディレクトリを使用できません。")
-    if os.geteuid() == 0:
-      os.chown(workspace, DEVELOPER_ID, DEVELOPER_ID)
+    projects = self.root / "projects"
+    storage = projects / project.id
+    is_root = os.geteuid() == 0
+    for parent in (projects, storage):
+      info = self.prepare_directory(parent)
+      if is_root and (info.st_uid != 0 or info.st_mode & 0o022):
+        raise ProjectError(f"保存先の親はホストの root が管理するディレクトリを指定してください。{parent}")
+    for folder, _ in PROJECT_MOUNTS:
+      path = storage / folder
+      self.prepare_directory(path)
+      if is_root:
+        os.chown(path, DEVELOPER_ID, DEVELOPER_ID, follow_symlinks=False)
+    self.seed_codex_config(storage)
     key_folder = self.root / "ssh-host-keys" / project.id
     key_folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     key = key_folder / "ssh_host_ed25519_key"
@@ -81,22 +114,25 @@ class Runtime:
       result = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(key)])
       if result.returncode != 0:
         raise ProjectError(f"プロジェクト {project.name} の SSH ホスト鍵を作成できません。")
-    return workspace, key
+    return storage, key
 
   def start(self, project: Project) -> None:
     name = self.resource_name(project)
     port = project.ssh_port
     if port is None:
       raise ProjectError(f"プロジェクト {project.name} に SSH ポートが割り当てられていません。")
-    workspace, key = self.prepare_workspace(project)
     label = f"{LABEL}={project.id}"
-    if self.inspect("network", project) is None:
-      self.docker("network", "create", "--driver", "bridge", "--label", label, name)
     container = self.inspect("container", project)
     if container is None:
+      storage, key = self.prepare_project(project)
+      if self.inspect("network", project) is None:
+        self.docker("network", "create", "--driver", "bridge", "--label", label, name)
+      mounts = []
+      for folder, target in PROJECT_MOUNTS:
+        mounts.extend(("--mount", f"type=bind,source={storage / folder},target={target}"))
       self.docker(
         "create", "--name", name, "--label", label, "--network", name, *CONTAINER_LIMITS,
-        "--publish", f"127.0.0.1:{port}:22", "--mount", f"type=bind,source={workspace},target=/workspace",
+        "--publish", f"127.0.0.1:{port}:22", *mounts,
         "--mount", f"type=bind,source={self.public_key},target=/run/dev-ssh/authorized_keys,readonly",
         "--mount", f"type=bind,source={key},target=/run/dev-ssh/ssh_host_ed25519_key,readonly",
         self.image,

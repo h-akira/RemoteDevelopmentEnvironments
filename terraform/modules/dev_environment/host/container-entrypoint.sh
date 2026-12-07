@@ -8,5 +8,6 @@ exec /usr/sbin/sshd -D -e -f /dev/null \
   -o PasswordAuthentication=no \
   -o KbdInteractiveAuthentication=no \
   -o PermitRootLogin=no \
+  -o SetEnv=CLAUDE_CONFIG_DIR=/home/developer/.claude \
   -o UsePAM=yes \
   -o 'Subsystem=sftp internal-sftp'

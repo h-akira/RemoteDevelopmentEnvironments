@@ -48,7 +48,7 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 | `dev-operator start --all` | `autostart: true` のプロジェクトを起動する |
 | `dev-operator stop --all` | 手動起動したものを含め、すべての開発コンテナを停止する |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
-| `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データとバックアップは保持する |
+| `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データ、開発ツールの状態、バックアップは保持する |
 
 `start` と `stop` は稼働状態だけを操作する。
 
@@ -63,11 +63,13 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 | 置き場所 | 内容 |
 |---|---|
 | ブートボリューム | OS、Docker、再生成できるイメージやキャッシュ |
-| `/srv/dev-data/projects/<ランダムID>/` | プロジェクトの作業ツリー、未コミットの変更、必要な開発 DB |
+| `/srv/dev-data/projects/<ランダムID>/workspace/` | コンテナの `/workspace` にマウントする作業ツリー、未コミットの変更、必要な開発 DB |
+| `/srv/dev-data/projects/<ランダムID>/claude/` | `/home/developer/.claude` にマウントする Claude Code の履歴、設定、認証情報 |
+| `/srv/dev-data/projects/<ランダムID>/codex/` | `/home/developer/.codex` にマウントする Codex の履歴、設定、認証情報 |
 | `/srv/dev-data/ssh-host-keys/<ランダムID>/` | 開発コンテナの SSH ホスト鍵 |
 | `/srv/dev-data/projects.yaml` | プロジェクト名、ID、SSH ポート、一括起動の対象、削除済みのレコード |
 
-`/srv/dev-data` はブートから独立した 1 個の OCI ブロックボリュームとする。各コンテナは割り当てられたディレクトリを bind mount する。データボリュームは OCI で日次バックアップする。データが破損した場合は別のボリュームへ復元し、必要なディレクトリを取り出す。
+`/srv/dev-data` はブートから独立した 1 個の OCI ブロックボリュームとする。プロジェクトの親ディレクトリはホストが管理し、各コンテナは自分の3つの子ディレクトリを個別に bind mount する。SSH セッションでは `CLAUDE_CONFIG_DIR` を Claude Code のマウント先に設定し、Codex の初期設定では認証情報をファイルに保存する。共有ボリュームの日次バックアップには開発ツールの履歴と認証情報も含まれる。データが破損した場合は別のボリュームへ復元し、必要なディレクトリを取り出す。
 
 ### VM の起動と再作成
 

@@ -10,7 +10,7 @@ VM の操作は、開発を一時中断するときや、OCI のコンピュー�
 
 停止中の標準シェイプの VM も、OCI のサービス上限には引き続き数えられます。削除で解放する対象は VM 側のリソースです。保持する共有ボリュームとバックアップは、引き続きストレージの使用量に含まれます。 [停止中のインスタンスの課金と上限](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/resource-billing-stopped-instances.htm) [OCI の Always Free リソース](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 
-各コンテナの `/workspace` は、VM と独立した共有ボリュームにあります。再開後も必要な作業ファイルは `/workspace` に保存します。VM の削除や置き換え前は、書き込みを止めて共有ボリュームをアンマウントし、保存済みのデータを安全に切り離します。
+このガイドの構成で作成したプロジェクトでは、コンテナの `/workspace`、`~/.claude`、`~/.codex` は、VM と独立した共有ボリュームにあります。再開後も必要な作業ファイルは `/workspace` に保存します。VM の削除や置き換え前は、書き込みを止めて共有ボリュームをアンマウントし、保存済みのデータを安全に切り離します。
 
 ## 停止する
 
@@ -43,4 +43,4 @@ fi
 
 ## 削除した環境を再構築する
 
-`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認し、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。
+`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認します。このガイドの構成で作成したプロジェクトでは、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。[Claude Code と Codex を使う](04_development.md#claude-code-と-codex-を使う)場合は、ツールをインストールして保存済みの履歴から再開します。

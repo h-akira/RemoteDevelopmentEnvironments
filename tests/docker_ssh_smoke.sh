@@ -24,12 +24,14 @@ def run(*args, **kwargs):
 
 
 class SmokeRuntime(Runtime):
-  def prepare_workspace(self, project):
-    workspace, key = super().prepare_workspace(project)
+  def prepare_project(self, project):
+    storage, key = super().prepare_project(project)
     # The bind mount preserves the host UID on Docker Desktop.
     if os.geteuid() != 0:
-      workspace.chmod(0o777)
-    return workspace, key
+      for name in ("workspace", "claude", "codex"):
+        (storage / name).chmod(0o777)
+      (storage / "codex" / "config.toml").chmod(0o644)
+    return storage, key
 
 
 with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
@@ -63,6 +65,18 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     for project in (first, second):
       limits = runtime.inspect("container", project)["HostConfig"]
       assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (2**31, 2**31, 750000000, 512)
+    assert ssh(first, 'printf "%s" "$CLAUDE_CONFIG_DIR"') == "/home/developer/.claude"
+    assert ssh(first, "cat ~/.codex/config.toml") == 'cli_auth_credentials_store = "file"'
+    ssh(first, '''set -e
+      mkdir -p ~/.claude/projects ~/.codex/sessions
+      echo claude-history > ~/.claude/projects/fixture.jsonl
+      echo codex-history > ~/.codex/sessions/fixture.jsonl
+      echo claude-auth-fixture > ~/.claude/.credentials.json
+      echo codex-auth-fixture > ~/.codex/auth.json
+      echo claude-config-fixture > "$CLAUDE_CONFIG_DIR/.claude.json"
+    ''')
+    ssh(second, "test ! -e ~/.claude/.credentials.json && test ! -e ~/.codex/auth.json")
+    ssh(first, "test ! -e /workspace/claude && test ! -e /workspace/codex")
     assert ssh(first, "id -un; id -u; echo data > /workspace/first.txt") == "developer\n10001"
     assert ssh(first, "sudo -n id -u") == "0"
     ssh(first, "sudo -n apt-get -qq update && sudo -n apt-get -qq install -y --no-install-recommends hostname vim-tiny")
@@ -82,11 +96,22 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     assert runtime.is_running(first) and not runtime.is_running(second)
     assert ssh(first, "cat /workspace/first.txt") == "data"
     ssh(first, "command -v hostname >/dev/null && command -v vi >/dev/null")
+    previous_id = runtime.inspect("container", first)["Id"]
+    runtime.delete(first)
+    cli("start", "smoke-first")
+    assert runtime.inspect("container", first)["Id"] != previous_id
+    assert ssh(first, '''cat /workspace/first.txt ~/.claude/projects/fixture.jsonl ~/.codex/sessions/fixture.jsonl \\
+      ~/.claude/.credentials.json ~/.codex/auth.json "$CLAUDE_CONFIG_DIR/.claude.json"''') == (
+      "data\nclaude-history\ncodex-history\nclaude-auth-fixture\ncodex-auth-fixture\nclaude-config-fixture"
+    )
     cli("delete", "smoke-first")
-    assert (data / "projects" / first.id / "first.txt").read_text().strip() == "data"
+    storage = data / "projects" / first.id
+    assert (storage / "workspace" / "first.txt").read_text().strip() == "data"
+    assert (storage / "claude" / ".credentials.json").read_text().strip() == "claude-auth-fixture"
+    assert (storage / "codex" / "auth.json").read_text().strip() == "codex-auth-fixture"
     assert runtime.inspect("container", first) is None
     assert runtime.inspect("network", first) is None
-    print("コンテナ2件の SSH、sudo によるパッケージ導入、分離、再起動、データ保持を確認しました。")
+    print("コンテナ2件の SSH、sudo、プロジェクト分離、停止・再開、再作成後の開発データとツール状態の保持を確認しました。")
   finally:
     for project in registry.load().values():
       runtime.delete(project)
