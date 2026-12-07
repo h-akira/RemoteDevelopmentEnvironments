@@ -15,16 +15,16 @@
 
 ## プロジェクトを作る
 
-ホストで実行します。ここでは `hoge-project` をプロジェクト名に使います。
+ホストで実行します。ここでは `sample-project` をプロジェクト名に使います。
 
 ```sh
-dev-operator create hoge-project
+dev-operator create sample-project
 ```
 
 コマンドはプロジェクトを `/srv/dev-data/projects.yaml` に登録し、専用の作業ディレクトリ、Claude Code と Codex の状態を保存するディレクトリ、ネットワーク、開発コンテナを用意します。名前は小文字・数字・ハイフンの1〜63文字で、先頭と末尾に英数字を使います。作成したプロジェクトは一括起動の対象に入り、起動後に SSH 設定が表示されます。起動処理でエラーが出たときは、原因を解消して同じ `create` を実行すると保存済みの割り当てを使います。
 
-1. 表示された `Host hoge-project` の設定を**手元の PC** の `~/.ssh/config` に追加します。プロジェクトへの SSH にも、ホストと同じ既存の秘密鍵を使います。既定以外の鍵を使う場合は、この設定にも同じ `IdentityFile` と `IdentitiesOnly yes` を追加します。
-2. 手元で `ssh hoge-project` を実行して接続を確認します。
+1. 表示された `Host sample-project` の設定を**手元の PC** の `~/.ssh/config` に追加します。プロジェクトへの SSH にも、ホストと同じ既存の秘密鍵を使います。既定以外の鍵を使う場合は、この設定にも同じ `IdentityFile` と `IdentitiesOnly yes` を追加します。
+2. 手元で `ssh sample-project` を実行して接続を確認します。
 3. 接続できたら、[ターミナルや VS Code で開発](04_development.md)を始めます。
 
 ## プロジェクトを確認する
@@ -42,13 +42,13 @@ dev-operator list
 停止中のプロジェクトで作業を再開するには、ホストで起動します。起動後は手元の PC から既存の SSH 設定で接続できます。
 
 ```sh
-dev-operator start hoge-project
+dev-operator start sample-project
 ```
 
 しばらく使わないプロジェクトは、`/workspace` に作業を保存してから、ホストで停止します。
 
 ```sh
-dev-operator stop hoge-project
+dev-operator stop sample-project
 ```
 
 停止すると対象プロジェクトの SSH 接続と開発アプリが終了します。作業データと SSH 設定はそのまま使えます。停止中のプロジェクトを次回の VM 起動からも外す場合は、[一括起動の対象を設定](#一括起動の対象を設定する)してください。
@@ -71,10 +71,10 @@ dev-operator stop --all
 
 ## 一括起動の対象を設定する
 
-次のコマンドで `hoge-project` を対象から外します。対象に加えるときは `on` を指定します。設定は `start --all` と VM 起動時に共通で使います。設定を切り替えた時点では、稼働中のコンテナは動き続けます。
+次のコマンドで `sample-project` を対象から外します。対象に加えるときは `on` を指定します。設定は `start --all` と VM 起動時に共通で使います。設定を切り替えた時点では、稼働中のコンテナは動き続けます。
 
 ```sh
-dev-operator autostart hoge-project off
+dev-operator autostart sample-project off
 ```
 
 ## マスター YAML を直接編集する
@@ -83,7 +83,7 @@ dev-operator autostart hoge-project off
 
 ```yaml
 projects:
-  hoge-project:
+  sample-project:
     id: "a8d4c2e719f0"
     ssh_port: 22001
     autostart: true
@@ -99,7 +99,7 @@ projects:
 
 ```sh
 dev-operator list
-dev-operator delete hoge-project
+dev-operator delete sample-project
 ```
 
 コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データ、Claude Code と Codex の履歴・設定・認証情報、バックアップは残ります。別のプロジェクトを作成するときは新しい名前を指定します。不要になった接続名は、手元の `~/.ssh/config` から該当する `Host` 項目を整理できます。

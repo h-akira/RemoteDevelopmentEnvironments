@@ -1,14 +1,14 @@
 # プロジェクトで開発する
 
-プロジェクトの作成時に追加した接続名を使います。以下では `hoge-project` に接続します。停止中の場合は、先に[ホストでプロジェクトを起動](03_project_management.md#プロジェクトを起動停止する)します。
+プロジェクトの作成時に追加した接続名を使います。以下では `sample-project` に接続します。停止中の場合は、先に[ホストでプロジェクトを起動](03_project_management.md#プロジェクトを起動停止する)します。
 
 ## VS Code で開く
 
 1. 手元の VS Code に **Remote - SSH** 拡張機能を入れます。
-2. コマンドパレットの `Remote-SSH: Connect to Host...` で `hoge-project` を選びます。
+2. コマンドパレットの `Remote-SSH: Connect to Host...` で `sample-project` を選びます。
 3. 接続先でフォルダー `/workspace` を開きます。VS Code のターミナルも接続先の開発コンテナで開きます。
 
-ターミナルだけで作業する場合は、手元で `ssh hoge-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
+ターミナルだけで作業する場合は、手元で `ssh sample-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
 
 作業ファイルは `/workspace` に置きます。[Git を使う場合](05_forgejo.md)も、作業ツリーを `/workspace` 配下に置きます。
 
