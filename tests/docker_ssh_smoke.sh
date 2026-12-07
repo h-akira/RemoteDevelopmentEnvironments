@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
       limits = runtime.inspect("container", project)["HostConfig"]
       assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (2**31, 2**31, 750000000, 512)
     assert ssh(first, "id -un; id -u; echo data > /workspace/first.txt") == "developer\n10001"
+    assert ssh(first, "sudo -n id -u") == "0"
+    ssh(first, "sudo -n apt-get -qq update && sudo -n apt-get -qq install -y --no-install-recommends hostname vim-tiny")
+    assert ssh(first, "command -v hostname >/dev/null && command -v vi >/dev/null && id -un") == "developer"
     assert ssh(second, "test ! -e /workspace/first.txt && id -un") == "developer"
     second_ip = next(iter(runtime.inspect("container", second)["NetworkSettings"]["Networks"].values()))["IPAddress"]
     result = subprocess.run(
@@ -78,11 +81,12 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     cli("start", "--all")
     assert runtime.is_running(first) and not runtime.is_running(second)
     assert ssh(first, "cat /workspace/first.txt") == "data"
+    ssh(first, "command -v hostname >/dev/null && command -v vi >/dev/null")
     cli("delete", "smoke-first")
     assert (data / "projects" / first.id / "first.txt").read_text().strip() == "data"
     assert runtime.inspect("container", first) is None
     assert runtime.inspect("network", first) is None
-    print("コンテナ2件の SSH、分離、再起動、データ保持を確認しました。")
+    print("コンテナ2件の SSH、sudo によるパッケージ導入、分離、再起動、データ保持を確認しました。")
   finally:
     for project in registry.load().values():
       runtime.delete(project)

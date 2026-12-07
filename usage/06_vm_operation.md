@@ -43,4 +43,4 @@ fi
 
 ## 削除した環境を再構築する
 
-`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認し、開発コンテナの `/workspace` に作業が残っていることを確かめます。
+`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認し、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。
