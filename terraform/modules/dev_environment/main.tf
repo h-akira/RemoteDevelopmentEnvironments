@@ -19,20 +19,20 @@ locals {
 resource "oci_core_vcn" "dev" {
   compartment_id = var.compartment_ocid
   cidr_blocks    = [local.vcn_cidr]
-  display_name   = "vcn-cde-main"
+  display_name   = "vcn-rde-main"
 }
 
 resource "oci_core_internet_gateway" "dev" {
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_vcn.dev.id
-  display_name   = "igw-cde-main"
+  display_name   = "igw-rde-main"
   enabled        = true
 }
 
 resource "oci_core_route_table" "dev" {
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_vcn.dev.id
-  display_name   = "rt-cde-public"
+  display_name   = "rt-rde-public"
 
   route_rules {
     destination       = "0.0.0.0/0"
@@ -44,7 +44,7 @@ resource "oci_core_route_table" "dev" {
 resource "oci_core_security_list" "ssh" {
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_vcn.dev.id
-  display_name   = "seclist-cde-vm"
+  display_name   = "seclist-rde-vm"
 
   ingress_security_rules {
     protocol    = "6"
@@ -70,7 +70,7 @@ resource "oci_core_subnet" "dev" {
   compartment_id             = var.compartment_ocid
   vcn_id                     = oci_core_vcn.dev.id
   cidr_block                 = local.subnet_cidr
-  display_name               = "subnet-cde-public"
+  display_name               = "subnet-rde-public"
   prohibit_public_ip_on_vnic = false
   route_table_id             = oci_core_route_table.dev.id
   security_list_ids          = [oci_core_security_list.ssh.id]
@@ -79,7 +79,7 @@ resource "oci_core_subnet" "dev" {
 resource "oci_core_instance" "dev" {
   compartment_id      = var.compartment_ocid
   availability_domain = var.availability_domain
-  display_name        = "vm-cde-main"
+  display_name        = "vm-rde-main"
   shape               = var.instance_shape
 
   dynamic "shape_config" {
@@ -120,7 +120,7 @@ resource "oci_core_instance" "dev" {
 }
 
 resource "oci_core_volume_attachment" "shared" {
-  display_name    = "volume-attachment-cde-data"
+  display_name    = "volume-attachment-rde-data"
   attachment_type = "paravirtualized"
   instance_id     = oci_core_instance.dev.id
   volume_id       = var.data_volume_id

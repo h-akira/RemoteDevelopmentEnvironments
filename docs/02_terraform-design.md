@@ -6,16 +6,16 @@ OCI Resource Manager に、データを保持する `stateful` と開発環境�
 
 ```text
 テナンシーのルートコンパートメント
-├── stack-cde-stateful
-├── stack-cde-stateless
-└── compartment-cde-main（persistent_foundation が管理）
+├── stack-rde-stateful
+├── stack-rde-stateless
+└── compartment-rde-main（persistent_foundation が管理）
     ├── 共有データボリュームとバックアップ設定（stateful が管理）
     └── VM、ネットワーク、ボリュームの接続（stateless が管理）
 ```
 
-`persistent_foundation` は `tenancy_ocid` を親として `compartment-cde-main` を管理し、その中に共有ボリュームとバックアップ設定を置く。子の OCID を `compartment_ocid` として出力し、`dev_environment` は VM とネットワークをその子に配置する。子コンパートメントと共有データボリュームには `prevent_destroy` を設定する。 [OCI のコンパートメント](https://docs.oracle.com/en-us/iaas/tools/terraform-provider-oci/latest/docs/r/identity_compartment.html) [Terraform のライフサイクル設定](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle#prevent_destroy)
+`persistent_foundation` は `tenancy_ocid` を親として `compartment-rde-main` を管理し、その中に共有ボリュームとバックアップ設定を置く。子の OCID を `compartment_ocid` として出力し、`dev_environment` は VM とネットワークをその子に配置する。子コンパートメントと共有データボリュームには `prevent_destroy` を設定する。 [OCI のコンパートメント](https://docs.oracle.com/en-us/iaas/tools/terraform-provider-oci/latest/docs/r/identity_compartment.html) [Terraform のライフサイクル設定](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle#prevent_destroy)
 
-OCI リソース名は `<リソースタイプ>-cde-<識別子>` とする。例として VM は `vm-cde-main`、VCN は `vcn-cde-main`、公開サブネットのルート表は `rt-cde-public`、共有ボリュームは `volume-cde-data` を使う。
+OCI リソース名は `<リソースタイプ>-rde-<識別子>` とする。例として VM は `vm-rde-main`、VCN は `vcn-rde-main`、公開サブネットのルート表は `rt-rde-public`、共有ボリュームは `volume-rde-data` を使う。
 
 ## ルートと子モジュール
 
@@ -83,6 +83,6 @@ Plan は `terraform/` の構成と、対象スタックの作業ディレクト�
 
 Apply は、`tmp/resource-manager/` に記録した成功済み Plan が直近のジョブであり、ローカルとスタックの構成・入力値が一致することを確認してから、その Plan ジョブを指定する。 [Apply ジョブ](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-apply.htm)
 
-`make apply` は Plan に共有ボリューム接続の削除がある場合、接続先 VM が `STOPPED` であることを確認する。`make destroy` は `stack-cde-stateless` の管理リソースを表示し、名前の入力と VM の停止を確認してから、Resource Manager の Destroy ジョブを起動する。 [Destroy ジョブ](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-destroy.htm)
+`make apply` は Plan に共有ボリューム接続の削除がある場合、接続先 VM が `STOPPED` であることを確認する。`make destroy` は `stack-rde-stateless` の管理リソースを表示し、名前の入力と VM の停止を確認してから、Resource Manager の Destroy ジョブを起動する。 [Destroy ジョブ](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-destroy.htm)
 
 VM を作り直す場合は、VM 側だけを操作する。同じ `data_volume_id` を使い、`initialize_data_volume` は `false` にする。操作手順は [環境を作る](../usage/01_environment_setup.md) を参照。

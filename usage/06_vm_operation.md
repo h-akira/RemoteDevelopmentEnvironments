@@ -39,7 +39,7 @@ fi
 `findmnt --mountpoint /srv/dev-data` でマウントが解除されたことを確認し、OCI コンソールで VM を正常停止します。状態が `STOPPED` になったら、目的に合うコマンドを手元で実行します。OCI コンソールで Resource Manager の Apply や Destroy を実行する場合も、同じ手順で先に VM を停止します。
 
 - **既存 VM を置き換える場合**は、確認済みの `make apply` を実行します。
-- **VM 側を削除しておく場合**は、`make destroy` を実行します。表示された `stack-cde-stateless` のリソース名を確認し、`stack-cde-stateless` と入力すると削除が始まります。共有ボリューム、プロジェクトの登録情報、バックアップは永続側に残ります。
+- **VM 側を削除しておく場合**は、`make destroy` を実行します。表示された `stack-rde-stateless` のリソース名を確認し、`stack-rde-stateless` と入力すると削除が始まります。共有ボリューム、プロジェクトの登録情報、バックアップは永続側に残ります。
 
 ## 削除した環境を再構築する
 

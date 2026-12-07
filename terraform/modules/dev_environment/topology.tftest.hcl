@@ -24,8 +24,8 @@ run "allows_only_host_ssh_from_home_ipv4" {
   }
 
   assert {
-    condition     = oci_core_instance.dev.display_name == "vm-cde-main" && oci_core_vcn.dev.display_name == "vcn-cde-main" && oci_core_subnet.dev.display_name == "subnet-cde-public" && oci_core_route_table.dev.display_name == "rt-cde-public" && oci_core_security_list.ssh.display_name == "seclist-cde-vm" && oci_core_internet_gateway.dev.display_name == "igw-cde-main"
-    error_message = "Compute and network resources must follow the CDE naming convention."
+    condition     = oci_core_instance.dev.display_name == "vm-rde-main" && oci_core_vcn.dev.display_name == "vcn-rde-main" && oci_core_subnet.dev.display_name == "subnet-rde-public" && oci_core_route_table.dev.display_name == "rt-rde-public" && oci_core_security_list.ssh.display_name == "seclist-rde-vm" && oci_core_internet_gateway.dev.display_name == "igw-rde-main" && oci_core_volume_attachment.shared.display_name == "volume-attachment-rde-data"
+    error_message = "Compute and network resources must follow the RDE naming convention."
   }
 
   assert {

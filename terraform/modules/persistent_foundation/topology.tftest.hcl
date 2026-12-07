@@ -25,8 +25,8 @@ run "assigns_daily_backup_to_data_volume" {
   }
 
   assert {
-    condition     = oci_identity_compartment.dev.compartment_id == "ocid1.tenancy.oc1..root" && oci_identity_compartment.dev.name == "compartment-cde-main" && oci_core_volume.shared.display_name == "volume-cde-data" && oci_core_volume_backup_policy.daily.display_name == "backup-policy-cde-daily"
-    error_message = "Persistent resources must follow the CDE naming convention and use the tenancy root as the parent."
+    condition     = oci_identity_compartment.dev.compartment_id == "ocid1.tenancy.oc1..root" && oci_identity_compartment.dev.name == "compartment-rde-main" && oci_core_volume.shared.display_name == "volume-rde-data" && oci_core_volume_backup_policy.daily.display_name == "backup-policy-rde-daily"
+    error_message = "Persistent resources must follow the RDE naming convention and use the tenancy root as the parent."
   }
 
   assert {

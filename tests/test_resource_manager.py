@@ -153,14 +153,14 @@ class ResourceManagerTests(unittest.TestCase):
   def test_stateless_plan_transfers_stateful_outputs(self):
     self.stateful_apply()
     self.app.plan("stateless")
-    stack = self.oci.stacks["stack-cde-stateless"]
+    stack = self.oci.stacks["stack-rde-stateless"]
     self.assertEqual(
       stack["variables"],
       {"region": "test-region", "compartment_ocid": "child-a", "data_volume_id": "volume-a", "availability_domain": "ad-1"},
     )
     with zipfile.ZipFile(io.BytesIO(stack["archive"])) as archive:
       self.assertEqual(json.loads(archive.read("env/personal/stateless/terraform.tfvars.json")), self.stateless_inputs)
-    self.assertEqual(self.oci.stacks["stack-cde-stateful"]["variables"], {})
+    self.assertEqual(self.oci.stacks["stack-rde-stateful"]["variables"], {})
 
   def test_stateless_plan_refuses_local_override_of_stateful_output(self):
     self.stateless_file.write_text(json.dumps({**self.stateless_inputs, "data_volume_id": "other-volume"}))
@@ -176,7 +176,7 @@ class ResourceManagerTests(unittest.TestCase):
         self.stateless_file.write_text(json.dumps(self.stateless_inputs))
         self.oci.outputs["data_volume_id"] = "volume-a"
         self.app.plan("stateless")
-        stack = self.oci.stacks["stack-cde-stateless"]
+        stack = self.oci.stacks["stack-rde-stateless"]
         if change == "terraform":
           self.tf_file.write_text("terraform { }\n")
         elif change == "key":
@@ -190,7 +190,7 @@ class ResourceManagerTests(unittest.TestCase):
             bundle.writestr("env/personal/stateless/main.tf", "change")
           stack["archive"] = (self.root / "changed.zip").read_bytes()
         else:
-          self.oci.jobs["stack-cde-stateless"].insert(0, {"id": "new-job", "operation": "PLAN", "lifecycle-state": "SUCCEEDED"})
+          self.oci.jobs["stack-rde-stateless"].insert(0, {"id": "new-job", "operation": "PLAN", "lifecycle-state": "SUCCEEDED"})
         index = len(self.oci.calls)
         with self.assertRaises(rm.WorkflowError):
           self.app.apply("stateless")
@@ -201,7 +201,7 @@ class ResourceManagerTests(unittest.TestCase):
     self.app.plan("stateless")
     self.assertEqual(self.app.apply("stateless"), {"public_ipv4": "198.51.100.23"})
     self.assertIn(
-      ("job", "create-apply-job", "--stack-id", "stack-cde-stateless", "--execution-plan-strategy", "FROM_PLAN_JOB_ID", "--execution-plan-job-id", "stack-cde-stateless-0"),
+      ("job", "create-apply-job", "--stack-id", "stack-rde-stateless", "--execution-plan-strategy", "FROM_PLAN_JOB_ID", "--execution-plan-job-id", "stack-rde-stateless-0"),
       self.oci.calls,
     )
 
@@ -228,15 +228,15 @@ class ResourceManagerTests(unittest.TestCase):
     self.app.plan("stateless")
     self.app.apply("stateless")
     self.oci.associated = [{"resource-type": "oci_core_instance", "resource-id": "ocid1.instance.oc1..current"}]
-    with self.assertRaisesRegex(rm.WorkflowError, "停止"), patch("builtins.input", return_value="stack-cde-stateless"):
+    with self.assertRaisesRegex(rm.WorkflowError, "停止"), patch("builtins.input", return_value="stack-rde-stateless"):
       self.app.destroy()
     self.oci.instance_lifecycle = "STOPPED"
-    with self.assertRaisesRegex(rm.WorkflowError, "中止"), patch("builtins.input", return_value="stack-cde-stateful"):
+    with self.assertRaisesRegex(rm.WorkflowError, "中止"), patch("builtins.input", return_value="stack-rde-stateful"):
       self.app.destroy()
     self.assertFalse(any(call[:2] == ("job", "create-destroy-job") for call in self.oci.calls))
-    with patch("builtins.input", return_value="stack-cde-stateless"):
+    with patch("builtins.input", return_value="stack-rde-stateless"):
       self.app.destroy()
-    self.assertIn(("job", "create-destroy-job", "--stack-id", "stack-cde-stateless", "--execution-plan-strategy", "AUTO_APPROVED"), self.oci.calls)
+    self.assertIn(("job", "create-destroy-job", "--stack-id", "stack-rde-stateless", "--execution-plan-strategy", "AUTO_APPROVED"), self.oci.calls)
     with self.assertRaises(rm.WorkflowError):
       self.app.latest_outputs("stateless", ("public_ipv4",))
 
@@ -257,7 +257,7 @@ class ResourceManagerTests(unittest.TestCase):
 
     def confirm(_prompt):
       self.oci.associated = [{"resource-type": "oci_core_instance", "resource-id": "ocid1.instance.oc1..second"}]
-      return "stack-cde-stateless"
+      return "stack-rde-stateless"
 
     with self.assertRaisesRegex(rm.WorkflowError, "変わった"), patch("builtins.input", side_effect=confirm):
       self.app.destroy()
@@ -267,6 +267,6 @@ class ResourceManagerTests(unittest.TestCase):
     self.stateful_apply()
     self.app.plan("stateless")
     self.app.apply("stateless")
-    self.oci.jobs["stack-cde-stateless"].insert(0, {"id": "failed-destroy", "operation": "DESTROY", "lifecycle-state": "FAILED"})
+    self.oci.jobs["stack-rde-stateless"].insert(0, {"id": "failed-destroy", "operation": "DESTROY", "lifecycle-state": "FAILED"})
     with self.assertRaises(rm.WorkflowError):
       self.app.latest_outputs("stateless", ("public_ipv4",))

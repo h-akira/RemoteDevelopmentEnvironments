@@ -11,7 +11,7 @@ terraform {
 
 resource "oci_identity_compartment" "dev" {
   compartment_id = var.tenancy_ocid
-  name           = "compartment-cde-main"
+  name           = "compartment-rde-main"
   description    = "Dedicated compartment for the development VM and its persistent data."
   enable_delete  = false
 
@@ -23,7 +23,7 @@ resource "oci_identity_compartment" "dev" {
 resource "oci_core_volume" "shared" {
   compartment_id      = oci_identity_compartment.dev.id
   availability_domain = var.availability_domain
-  display_name        = "volume-cde-data"
+  display_name        = "volume-rde-data"
   size_in_gbs         = var.data_volume_size_gb
 
   lifecycle {
@@ -33,7 +33,7 @@ resource "oci_core_volume" "shared" {
 
 resource "oci_core_volume_backup_policy" "daily" {
   compartment_id = oci_identity_compartment.dev.id
-  display_name   = "backup-policy-cde-daily"
+  display_name   = "backup-policy-rde-daily"
 
   schedules {
     backup_type       = "INCREMENTAL"

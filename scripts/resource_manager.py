@@ -17,6 +17,7 @@ from typing import Any
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 TERRAFORM_VERSION = "1.5.x"
+STACK_NAME_PREFIX = "stack-rde-"
 STATEFUL_OUTPUTS = ("compartment_ocid", "availability_domain", "data_volume_id")
 TERRAFORM_VARIABLES = "terraform.tfvars.json"
 ACTIVE_JOB_STATES = {"ACCEPTED", "IN_PROGRESS", "CANCELING"}
@@ -159,7 +160,7 @@ class ResourceManager:
     self.work = root / "tmp/resource-manager"
 
   def stack(self, scope: str, *, required: bool = True) -> dict[str, Any] | None:
-    name = f"stack-cde-{scope}"
+    name = f"{STACK_NAME_PREFIX}{scope}"
     stacks = resource_items(self.oci.request(
       "stack", "list", "--compartment-id", self.config.tenancy_ocid,
       "--display-name", name, "--sort-by", "DISPLAYNAME", "--all",
@@ -246,7 +247,7 @@ class ResourceManager:
       raise WorkflowError(f"ジョブ {job_id} は状態 {state} で終了しました。")
 
   def record_path(self, scope: str) -> Path:
-    identity = [self.config.region, self.config.tenancy_ocid, f"stack-cde-{scope}", scope]
+    identity = [self.config.region, self.config.tenancy_ocid, f"{STACK_NAME_PREFIX}{scope}", scope]
     return self.work / f"{scope}-{fingerprint(identity)}.json"
 
   def require_stopped(self, instance_id: str) -> None:
@@ -281,7 +282,7 @@ class ResourceManager:
       if stack is None:
         stack = self.oci.request(
           "stack", "create", "--compartment-id", self.config.tenancy_ocid,
-          "--display-name", f"stack-cde-{scope}", *options,
+          "--display-name", f"{STACK_NAME_PREFIX}{scope}", *options,
         )
       else:
         stack = self.oci.request("stack", "update", "--stack-id", stack["id"], "--force", *options)
@@ -366,14 +367,15 @@ class ResourceManager:
       "oci_core_volume_attachment" in resource_types and "oci_core_instance" not in resource_types
     ):
       raise WorkflowError("VM 側のスタックの削除対象を確認できませんでした。")
-    print("削除対象は VM 側のスタック stack-cde-stateless の管理リソースです。")
+    stack_name = f"{STACK_NAME_PREFIX}stateless"
+    print(f"削除対象は VM 側のスタック {stack_name} の管理リソースです。")
     for item in resources:
       print(f"  {item.get('resource-name') or item['resource-type']}")
     try:
-      confirmed = input("実行する場合は stack-cde-stateless と入力してください。 ")
+      confirmed = input(f"実行する場合は {stack_name} と入力してください。 ")
     except EOFError:
       confirmed = ""
-    if confirmed.strip() != "stack-cde-stateless":
+    if confirmed.strip() != stack_name:
       raise WorkflowError("削除を中止しました。")
     displayed = {(item["resource-type"], item["resource-id"]) for item in resources}
     current = {(item["resource-type"], item["resource-id"]) for item in self.stack_resources(stack_id)}
