@@ -8,5 +8,4 @@
 | 手元の PC から初めてホストに接続する | [初回の SSH 接続](02_ssh_connection.md) |
 | プロジェクトを作成・起動・停止・削除する | [プロジェクト管理（dev-operator）](03_project_management.md) |
 | ターミナルや VS Code で作業する | [プロジェクトで開発する](04_development.md) |
-| Forgejo をブラウザで開く、リポジトリを使う | [Forgejo を使う](05_forgejo.md) |
-| VM を停止して後で作業を再開する | [VM の停止と再開](06_vm_operation.md) |
+| 開発を一時中断する、OCI の枠を空ける、仕様変更で VM を作り直す | [VM を停止・再開・作り直す](06_vm_operation.md) |

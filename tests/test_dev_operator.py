@@ -1,0 +1,155 @@
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import yaml
+
+HOST = Path(__file__).resolve().parents[1] / "terraform/modules/dev_environment/host"
+sys.path.insert(0, str(HOST))
+
+from dev_operator.__main__ import Application, main
+from dev_operator.registry import Project, ProjectError, Registry
+from dev_operator.runtime import Runtime
+
+
+class FakeRuntime:
+  def __init__(self):
+    self.calls = []
+    self.running = set()
+    self.fail_to_start = False
+    self.occupied_ports = set()
+
+  def is_port_available(self, port):
+    return port not in self.occupied_ports
+
+  def start(self, project):
+    self.calls.append(("start", project.name))
+    if self.fail_to_start:
+      raise ProjectError("試験用の起動エラー")
+    self.running.add(project.name)
+
+  def stop(self, project):
+    self.calls.append(("stop", project.name))
+    self.running.discard(project.name)
+
+  def delete(self, project):
+    self.calls.append(("delete", project.name))
+    self.running.discard(project.name)
+
+  def is_running(self, project):
+    return project.name in self.running
+
+
+class OperatorTests(unittest.TestCase):
+  def setUp(self):
+    temp = tempfile.TemporaryDirectory()
+    self.addCleanup(temp.cleanup)
+    self.root = Path(temp.name)
+    self.registry_path = self.root / "projects.yaml"
+    self.runtime = FakeRuntime()
+    self.app = Application(Registry(self.root), self.runtime, lambda: None)
+
+  def invoke(self, *args):
+    with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as errors:
+      result = main(args, self.app)
+    return result, output.getvalue(), errors.getvalue()
+
+  def load(self):
+    return yaml.safe_load(self.registry_path.read_text())["projects"]
+
+  def test_docker_runtime_limits_new_and_existing_containers(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("limited", id="aaaaaaaaaaaa", ssh_port=22001)
+    existing = {"HostConfig": {"PortBindings": {"22/tcp": [{"HostIp": "127.0.0.1", "HostPort": "22001"}]}}, "State": {"Running": True}}
+    for container, command in ((None, "create"), (existing, "update")):
+      with self.subTest(command=command), patch.object(runtime, "prepare_workspace", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[{}, container]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
+        runtime.start(project)
+        arguments = next(call.args for call in docker.call_args_list if call.args[0] == command)
+        for flag, value in (("--memory", "2g"), ("--memory-swap", "2g"), ("--cpus", "0.75"), ("--pids-limit", "512")):
+          self.assertEqual(arguments[arguments.index(flag) + 1], value)
+
+  def test_invalid_registry_leaves_runtime_untouched(self):
+    for broken in (
+      "projects:\n  sample: {autostart: true}\n  sample: {autostart: false}\n",
+      "projects:\n  a: {id: aaaaaaaaaaaa, autostart: true}\n  b: {id: aaaaaaaaaaaa, autostart: true}\n",
+      "projects:\n  a: {ssh_port: 22001, autostart: true, deleted: true}\n  b: {ssh_port: 22001, autostart: true}\n",
+      "projects:\n  sample: {autostart: 'false'}\n",
+    ):
+      with self.subTest(broken=broken):
+        self.registry_path.write_text(broken)
+        self.assertNotEqual(self.invoke("create", "sample-project")[0], 0)
+        self.assertEqual(self.runtime.calls, [])
+        self.assertEqual(self.registry_path.read_text(), broken)
+
+  def test_create_reuses_allocation_after_runtime_failure(self):
+    self.runtime.fail_to_start = True
+    code, output, _ = self.invoke("create", "sample-project")
+    self.assertNotEqual(code, 0)
+    self.assertNotIn("Host sample-project", output)
+    entry = self.load()
+    self.runtime.fail_to_start = False
+    self.assertEqual(self.invoke("create", "sample-project")[0], 0)
+    self.assertEqual(self.load(), entry)
+    self.assertRegex(entry["sample-project"]["id"], r"^[0-9a-f]{12}$")
+
+  def test_create_prints_loopback_proxyjump_config(self):
+    self.runtime.occupied_ports.add(22001)
+    code, output, error = self.invoke("create", "hoge-project")
+    self.assertEqual(code, 0, error)
+    for text in ("Host hoge-project", "HostName 127.0.0.1", "User developer", "Port 22002", "ProxyJump oci-dev"):
+      self.assertIn(text, output)
+    self.assertIn("HostKeyAlias common-dev-" + self.load()["hoge-project"]["id"], output)
+
+  def test_manual_project_stops_and_does_not_autostart(self):
+    for args in [
+      ("create", "automatic"), ("create", "manual"), ("autostart", "manual", "off"), ("stop", "--all"), ("start", "--all"),
+    ]:
+      code, _, error = self.invoke(*args)
+      self.assertEqual(code, 0, error)
+    self.assertIn(("stop", "manual"), self.runtime.calls)
+    self.assertEqual(self.runtime.running, {"automatic"})
+
+  def test_start_completes_manual_yaml_entry(self):
+    self.registry_path.write_text("projects:\n  edited: {autostart: false}\n")
+    code, output, error = self.invoke("start", "edited")
+    self.assertEqual(code, 0, error)
+    self.assertIn("Host edited", output)
+    self.assertRegex(self.load()["edited"]["id"], r"^[0-9a-f]{12}$")
+    self.assertEqual(self.load()["edited"]["ssh_port"], 22001)
+    self.assertFalse(self.load()["edited"]["autostart"])
+
+  def test_delete_keeps_workspace(self):
+    self.assertEqual(self.invoke("create", "sample")[0], 0)
+    before = self.load()["sample"]
+    data = self.root / "projects" / before["id"]
+    data.mkdir(parents=True)
+    (data / "work.txt").write_text("keep")
+    self.assertEqual(self.invoke("delete", "sample")[0], 0)
+    self.assertEqual((data / "work.txt").read_text(), "keep")
+    self.assertEqual(self.load()["sample"], {**before, "deleted": True, "autostart": False})
+    self.assertEqual(self.invoke("delete", "sample")[0], 0)
+    self.assertNotEqual(self.invoke("start", "sample")[0], 0)
+
+  def test_list_reports_runtime_state(self):
+    self.assertEqual(self.invoke("create", "sample")[0], 0)
+    self.runtime.running.clear()
+    code, output, error = self.invoke("list")
+    self.assertEqual(code, 0, error)
+    self.assertIn("sample", output)
+    self.assertIn("停止中", output)
+
+  def test_bad_mount_does_not_open_registry(self):
+    class UnusableRuntime:
+      def __getattr__(self, name):
+        raise AssertionError(name)
+
+    def bad_mount():
+      raise ProjectError("マウントなし")
+
+    result = main(["create", "sample"], Application(Registry(self.root), UnusableRuntime(), bad_mount))
+    self.assertEqual(result, 1)
+    self.assertEqual(list(self.root.iterdir()), [])

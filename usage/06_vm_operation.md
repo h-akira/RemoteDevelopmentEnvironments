@@ -1,13 +1,46 @@
-# VM の停止と再開
+# VM を停止・再開・作り直す
+
+VM の操作は、開発を一時中断するときや、OCI のコンピュート枠を別の用途に回すときに行います。VM の仕様変更によっては、Terraform の Plan に置き換えが出ることもあります。
+
+| 目的 | 選ぶ操作 |
+|---|---|
+| 開発を一時中断し、同じ VM で後から再開したい | OCI コンソールで正常停止し、再開時に起動する |
+| OCI の無料枠やサービス上限のうち、コンピュートの割り当てを別の用途に使いたい | 作業データを保存してから `make destroy` で VM 側を削除する |
+| OS イメージやホスト設定の変更で、Plan に VM の置き換えが出た | 共有ボリュームをアンマウントして旧 VM を正常停止し、確認済みの `make apply` で置き換える |
+
+停止中の標準シェイプの VM も、OCI のサービス上限には引き続き数えられます。削除で解放する対象は VM 側のリソースです。保持する共有ボリュームとバックアップは、引き続きストレージの使用量に含まれます。 [停止中のインスタンスの課金と上限](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/resource-billing-stopped-instances.htm) [OCI の Always Free リソース](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+
+各コンテナの `/workspace` は、VM と独立した共有ボリュームにあります。再開後も必要な作業ファイルは `/workspace` に保存します。VM の削除や置き換え前は、書き込みを止めて共有ボリュームをアンマウントし、保存済みのデータを安全に切り離します。
 
 ## 停止する
 
-開発中のファイルをコンテナの `/workspace` に保存し、OCI コンソールで対象 VM を停止します。SSH 接続、開発アプリ、Forgejo は停止します。作業ディレクトリと Forgejo のデータは永続ボリュームに残ります。
+開発中のファイルをコンテナの `/workspace` に保存し、OCI コンソールで対象 VM を正常停止します。systemd がすべての開発コンテナを停止し、共有ボリュームをアンマウントします。作業ディレクトリは永続ボリュームに残ります。
 
 ## 作業を再開する
 
-1. OCI コンソールで対象 VM を起動します。Forgejo と、[一括起動の対象](03_project_management.md#一括起動の対象を設定する)のプロジェクトが起動します。
+1. OCI コンソールで対象 VM を起動します。[一括起動の対象](03_project_management.md#一括起動の対象を設定する)のプロジェクトが起動します。
 2. 一括起動の対象外のプロジェクトを使う場合は、[ホストで起動](03_project_management.md#プロジェクトを起動停止する)します。[プロジェクトへ接続](04_development.md)し、`/workspace` で作業を続けます。必要な開発アプリはコンテナ内で起動し直します。
-3. 手元で Forgejo を使う場合は、[Git 用の SSH トンネル](05_forgejo.md#手元のブラウザで開く)を開き直します。
 
 ホストに接続できてプロジェクトに接続できない場合は、[プロジェクト管理](03_project_management.md#プロジェクトを確認する)の手順で状態を確認します。
+
+## VM を削除・置き換えする
+
+作業を `/workspace` に保存し、編集やビルドを終えます。VM を置き換える場合は、手元の `make plan` で置き換えの対象を確認します。ホストに接続した状態で、次の順に実行します。いずれかが失敗した場合は原因を確認してから進みます。
+
+```sh
+sudo systemctl stop dev-projects.service
+dev-operator stop --all
+sudo systemctl stop dev-data.service
+if findmnt --mountpoint /srv/dev-data; then
+  sudo umount /srv/dev-data
+fi
+```
+
+`findmnt --mountpoint /srv/dev-data` でマウントが解除されたことを確認し、OCI コンソールで VM を正常停止します。状態が `STOPPED` になったら、目的に合うコマンドを手元で実行します。OCI コンソールで Resource Manager の Apply や Destroy を実行する場合も、同じ手順で先に VM を停止します。
+
+- **既存 VM を置き換える場合**は、確認済みの `make apply` を実行します。
+- **VM 側を削除しておく場合**は、`make destroy` を実行します。表示された `stack-cde-stateless` のリソース名を確認し、`stack-cde-stateless` と入力すると削除が始まります。共有ボリューム、プロジェクトの登録情報、バックアップは永続側に残ります。
+
+## 削除した環境を再構築する
+
+`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認し、開発コンテナの `/workspace` に作業が残っていることを確かめます。

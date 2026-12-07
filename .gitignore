@@ -1,6 +1,7 @@
-/oci.local.json
 /pre-research/
 /tmp/
+/env/
+/id_ecdsa.pub
 __pycache__/
 *.py[cod]
 .terraform/

@@ -1,0 +1,13 @@
+[Unit]
+Description=Start OCI development projects
+Requires=docker.service dev-data.service
+After=docker.service dev-data.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/dev-operator start --all
+ExecStop=/usr/local/bin/dev-operator stop --all
+
+[Install]
+WantedBy=multi-user.target

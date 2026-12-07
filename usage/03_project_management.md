@@ -21,9 +21,9 @@
 dev-operator create hoge-project
 ```
 
-コマンドはプロジェクトを `/srv/dev-data/projects.yaml` に登録し、専用の作業ディレクトリ、ネットワーク、開発コンテナを作成します。作成したプロジェクトは一括起動の対象に入り、起動後に SSH 設定が表示されます。
+コマンドはプロジェクトを `/srv/dev-data/projects.yaml` に登録し、専用の作業ディレクトリ、ネットワーク、開発コンテナを作成します。名前は小文字・数字・ハイフンの1〜63文字で、先頭と末尾に英数字を使います。作成したプロジェクトは一括起動の対象に入り、起動後に SSH 設定が表示されます。起動処理でエラーが出たときは、原因を解消して同じ `create` を実行すると保存済みの割り当てを使います。
 
-1. 表示された `Host hoge-project` の設定を**手元の PC** の `~/.ssh/config` に追加します。プロジェクトへの SSH にも、ホストと同じ既存の秘密鍵を使います。
+1. 表示された `Host hoge-project` の設定を**手元の PC** の `~/.ssh/config` に追加します。プロジェクトへの SSH にも、ホストと同じ既存の秘密鍵を使います。既定以外の鍵を使う場合は、この設定にも同じ `IdentityFile` と `IdentitiesOnly yes` を追加します。
 2. 手元で `ssh hoge-project` を実行して接続を確認します。
 3. 接続できたら、[ターミナルや VS Code で開発](04_development.md)を始めます。
 
@@ -61,7 +61,7 @@ dev-operator stop hoge-project
 dev-operator start --all
 ```
 
-すべての開発コンテナを停止するときは、作業を保存してから実行します。一括起動の対象外で手動起動したコンテナも停止します。Forgejo は VM の稼働中は動き続けます。
+すべての開発コンテナを停止するときは、作業を保存してから実行します。一括起動の対象外で手動起動したコンテナも停止します。
 
 ```sh
 dev-operator stop --all
@@ -79,7 +79,7 @@ dev-operator autostart hoge-project off
 
 ## マスター YAML を直接編集する
 
-ホストの `/srv/dev-data/projects.yaml` を編集して、一括起動の対象を切り替えたり、新しいプロジェクトを登録したりできます。`autostart` を `true` にすると対象に入り、`false` にすると個別に起動できます。
+ホストで `sudoedit /srv/dev-data/projects.yaml` を実行すると、一括起動の対象を切り替えたり、新しいプロジェクトを登録したりできます。`autostart` を `true` にすると対象に入り、`false` にすると個別に起動できます。CLI 操作の合間に編集します。
 
 ```yaml
 projects:
@@ -102,4 +102,4 @@ dev-operator list
 dev-operator delete hoge-project
 ```
 
-コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データとバックアップは残ります。不要になった接続名は、手元の `~/.ssh/config` から該当する `Host` 項目を整理できます。
+コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データとバックアップは残ります。別のプロジェクトを作成するときは新しい名前を指定します。不要になった接続名は、手元の `~/.ssh/config` から該当する `Host` 項目を整理できます。
