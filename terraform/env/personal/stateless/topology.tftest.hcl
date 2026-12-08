@@ -7,6 +7,8 @@ variables {
   compartment_ocid    = "ocid1.compartment.oc1..child"
   availability_domain = "test:US-ASHBURN-AD-1"
   data_volume_id      = "ocid1.volume.oc1.iad.data"
+  source_namespace    = "namespace"
+  source_bucket       = "bucket-rde-source"
   ssh_source_cidr     = "203.0.113.42/32"
   ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test"
   instance_image_id   = "ocid1.image.oc1.iad.ubuntu"

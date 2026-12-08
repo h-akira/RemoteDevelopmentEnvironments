@@ -11,6 +11,7 @@
 | 一括起動 | `dev-operator start --all` |
 | 一括停止 | `dev-operator stop --all` |
 | コンテナを作り直す | `dev-operator recreate <プロジェクト名>` または `--all` |
+| 共通イメージとホストの処理を更新 | `dev-operator update`（[手順](07_update_environment.md)） |
 | 一括起動の対象を設定 | `dev-operator autostart <プロジェクト名> on` または `off` |
 | 削除 | `dev-operator delete <プロジェクト名>` |
 
@@ -72,7 +73,7 @@ dev-operator stop --all
 
 ## コンテナを作り直す
 
-共通イメージを更新した後は、既存のプロジェクトを作り直して反映します。コンテナは作成時のイメージを使い続けるため、停止と起動だけでは反映されません。作業を `/workspace` に保存してから、ホストで実行します。
+[共通イメージを更新](07_update_environment.md)した後は、既存のプロジェクトを作り直して反映します。コンテナは作成時のイメージを使い続けるため、停止と起動だけでは反映されません。作業を `/workspace` に保存してから、ホストで実行します。
 
 ```sh
 dev-operator recreate sample-project

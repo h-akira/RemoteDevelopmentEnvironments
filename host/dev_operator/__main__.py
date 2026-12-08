@@ -14,6 +14,7 @@ from .runtime import Runtime
 DATA = Path("/srv/dev-data")
 DEVICE = Path("/dev/oracleoci/oraclevdb")
 PUBLIC_KEY = Path("/etc/common-dev/authorized_keys")
+UPDATE_SCRIPT = "/usr/local/lib/common-dev/update.sh"
 
 
 def check_data_mount() -> None:
@@ -24,6 +25,13 @@ def check_data_mount() -> None:
   source = result.stdout.strip()
   if result.returncode != 0 or not source or Path(source).resolve() != DEVICE.resolve():
     raise ProjectError("所定の共有ボリュームが /srv/dev-data にマウントされていません。")
+
+
+def update(*, no_cache: bool) -> None:
+  flags = ["--pull", "--no-cache"] if no_cache else []
+  if subprocess.run(["/bin/bash", UPDATE_SCRIPT, *flags]).returncode != 0:
+    raise ProjectError("更新に失敗しました。直前の出力を確認してください。")
+  print("更新しました。既存のプロジェクトには dev-operator recreate <プロジェクト名> で反映します。")
 
 
 class Application:
@@ -153,10 +161,15 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   autostart = commands.add_parser("autostart", help="一括起動の対象を設定します。")
   autostart.add_argument("name", metavar="プロジェクト名")
   autostart.add_argument("enabled", choices=("on", "off"))
+  update_parser = commands.add_parser("update", help="配布元から取得し、ホストの処理と共通イメージを更新します。")
+  update_parser.add_argument("--no-cache", action="store_true", help="キャッシュを使わず、ツールも最新版で作り直します。")
   args = parser.parse_args(argv)
   app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEY), check_data_mount)
   try:
-    app.handle(args)
+    if args.command == "update":
+      update(no_cache=args.no_cache)
+    else:
+      app.handle(args)
   except (OSError, ProjectError, ValueError) as error:
     print(f"エラー: {error}", file=sys.stderr)
     return 1

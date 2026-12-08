@@ -226,6 +226,16 @@ class OperatorTests(unittest.TestCase):
     self.assertIn("sample", output)
     self.assertIn("停止中", output)
 
+  def test_update_runs_without_data_mount_and_reports_failure(self):
+    app = Application(Registry(self.root), self.runtime, lambda: self.fail("update must not need the data volume"))
+    for args, flags, code in ((["update"], [], 0), (["update", "--no-cache"], ["--pull", "--no-cache"], 0), (["update"], [], 3)):
+      with self.subTest(args=args, code=code), patch("dev_operator.__main__.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+        run.return_value.returncode = code
+        self.assertEqual(main(args, app), int(code != 0))
+        run.assert_called_once_with(["/bin/bash", "/usr/local/lib/common-dev/update.sh", *flags])
+        self.assertEqual("dev-operator recreate" in output.getvalue(), code == 0)
+    self.assertEqual(self.runtime.calls, [])
+
   def test_bad_mount_does_not_open_registry(self):
     class UnusableRuntime:
       def __getattr__(self, name):

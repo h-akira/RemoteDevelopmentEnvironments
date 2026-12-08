@@ -56,7 +56,7 @@ VM 側が使うリージョンと共有ボリューム情報は、永続側か�
 make stateful-plan
 ```
 
-子コンパートメント、共有ボリューム 1 個、バックアップ設定が作られる計画であることを確認し、適用します。
+子コンパートメント、共有ボリューム 1 個、バックアップ設定、配布用のバケット、VM の読み取り権限（動的グループとポリシー）が作られる計画であることを確認し、適用します。
 
 ```sh
 make stateful-apply
@@ -76,6 +76,6 @@ make apply
 
 表示された `public_ipv4` を使って [初回の SSH 接続](02_ssh_connection.md)へ進みます。接続先をもう一度表示するには `make outputs` を実行します。ホストで初回設定が完了したら、次の Plan を実行する前に `initialize_data_volume` を `false` に戻します。
 
-Plan はローカルの Terraform 構成と入力を Resource Manager に送り、結果をターミナルに表示します。確認した Plan は同じチェックアウトで Apply します。構成や入力を変更した場合は Plan からやり直します。SSH 公開鍵、VM のイメージ、cloud-init の構成を変更した場合は、Plan に表示される VM の置き換えを確認します。
+Plan はローカルの Terraform 構成と入力を Resource Manager に送り、結果をターミナルに表示します。確認した Plan は同じチェックアウトで Apply します。構成や入力を変更した場合は Plan からやり直します。SSH 公開鍵、VM のイメージ、cloud-init の構成を変更した場合は、Plan に表示される VM の置き換えを確認します。`container/` と `host/` の変更は、[VM を入れ替えずに更新](07_update_environment.md)できます。
 
 VM を作り直す場合は、永続側の出力を引き続き使い、VM 側の `make plan` と `make apply` を実行します。Plan に VM やボリューム接続の置き換えがある場合は [VM を削除・置き換えする手順](06_vm_operation.md#vm-を削除置き換えする)に沿って、Apply 前にボリュームをアンマウントして VM を正常停止します。公開 IPv4 が変わった場合は、[手元の SSH 接続先](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。

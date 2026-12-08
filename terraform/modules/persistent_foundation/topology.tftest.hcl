@@ -54,3 +54,28 @@ run "rejects_undersized_data_volume" {
 
   expect_failures = [var.data_volume_size_gb]
 }
+
+run "lets_only_the_vm_compartment_read_the_private_source_bucket" {
+  command = plan
+
+  override_resource {
+    target          = oci_identity_compartment.dev
+    values          = { id = "ocid1.compartment.oc1..child" }
+    override_during = plan
+  }
+
+  assert {
+    condition     = oci_objectstorage_bucket.source.access_type == "NoPublicAccess" && oci_objectstorage_bucket.source.compartment_id == "ocid1.compartment.oc1..child"
+    error_message = "The source bucket must be private and belong to the development compartment."
+  }
+
+  assert {
+    condition     = oci_identity_dynamic_group.vm.compartment_id == var.tenancy_ocid && oci_identity_dynamic_group.vm.matching_rule == "instance.compartment.id = 'ocid1.compartment.oc1..child'"
+    error_message = "The dynamic group must contain only instances in the development compartment."
+  }
+
+  assert {
+    condition     = oci_identity_policy.vm_source.statements == tolist(["Allow dynamic-group dynamic-group-rde-vm to read objects in compartment id ocid1.compartment.oc1..child where target.bucket.name='bucket-rde-source'"])
+    error_message = "The VM may only read objects in the source bucket."
+  }
+}

@@ -10,6 +10,14 @@ variable "data_volume_id" {
   type = string
 }
 
+variable "source_namespace" {
+  type = string
+}
+
+variable "source_bucket" {
+  type = string
+}
+
 variable "ssh_source_cidr" {
   type = string
 

@@ -18,12 +18,14 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 TERRAFORM_VERSION = "1.5.x"
 STACK_NAME_PREFIX = "stack-rde-"
-STATEFUL_OUTPUTS = ("compartment_ocid", "availability_domain", "data_volume_id")
+STATEFUL_OUTPUTS = ("compartment_ocid", "availability_domain", "data_volume_id", "source_namespace", "source_bucket")
+VM_SOURCES = ("host", "container")
 TERRAFORM_VARIABLES = "terraform.tfvars.json"
 ACTIVE_JOB_STATES = {"ACCEPTED", "IN_PROGRESS", "CANCELING"}
 STATELESS_RESOURCE_TYPES = {
   "oci_core_instance", "oci_core_internet_gateway", "oci_core_route_table",
   "oci_core_security_list", "oci_core_subnet", "oci_core_vcn", "oci_core_volume_attachment",
+  "oci_objectstorage_object",
 }
 
 
@@ -44,7 +46,7 @@ class Config:
 
   @classmethod
   def load(cls, root: Path) -> Config:
-    path = root / "terraform" / working_directory("stateful") / TERRAFORM_VARIABLES
+    path = root / working_directory("stateful") / TERRAFORM_VARIABLES
     values = terraform_variables(path.read_bytes(), path)
     for key in ("region", "tenancy_ocid"):
       value = values.get(key)
@@ -100,7 +102,7 @@ class Oci:
 
 
 def working_directory(scope: str) -> Path:
-  return Path("env") / "personal" / scope
+  return Path("terraform") / "env" / "personal" / scope
 
 
 def terraform_variables(content: bytes, path: Path) -> dict[str, Any]:
@@ -120,19 +122,18 @@ def package(root: Path, destination: Path, scope: str) -> None:
       raise WorkflowError(f"{variables_file} から永続側の入力値を取り除いてください。{', '.join(sorted(overrides))}")
   with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
     archive.writestr(variables_file.as_posix(), content)
-    for directory in ("env", "modules"):
+    sources = VM_SOURCES if scope == "stateless" else ()
+    for directory in ("terraform/env", "terraform/modules", *sources):
       for path in sorted((root / directory).rglob("*")):
         relative = path.relative_to(root)
-        if not path.is_file() or path.is_symlink() or any(part in {".terraform", "env", "__pycache__"} for part in relative.parts[1:]):
-          continue
         name = relative.name
-        host_asset = relative.parts[:3] == ("modules", "dev_environment", "host") and (
-          name in {"Dockerfile", ".dockerignore"} or path.suffix in {".conf", ".sh", ".service", ".py", ".txt"}
-        )
+        if not path.is_file() or path.is_symlink() or name == ".DS_Store" or {".terraform", "__pycache__"} & set(relative.parts):
+          continue
         is_terraform = name == ".terraform.lock.hcl" or (
           name.endswith((".tf", ".tf.json")) and not name.endswith((".tftest.hcl", ".tftest.json"))
         )
-        if is_terraform or host_asset:
+        is_bootstrap = relative.parent.name == "bootstrap"
+        if directory in VM_SOURCES or is_terraform or is_bootstrap:
           archive.write(path, relative.as_posix())
 
 
@@ -268,7 +269,7 @@ class ResourceManager:
     with tempfile.TemporaryDirectory(dir=self.work) as directory:
       snapshot = Path(directory)
       archive = snapshot / "terraform.zip"
-      package(self.root / "terraform", archive, scope)
+      package(self.root, archive, scope)
       config_hash = archive_fingerprint(archive)
       inputs = self.variables(scope)
       inputs_path = snapshot / "variables.json"
@@ -316,7 +317,7 @@ class ResourceManager:
     with tempfile.TemporaryDirectory(dir=self.work) as directory:
       current_archive = Path(directory) / "local.zip"
       remote_archive = Path(directory) / "remote.zip"
-      package(self.root / "terraform", current_archive, scope)
+      package(self.root, current_archive, scope)
       if archive_fingerprint(current_archive) != saved["config"]:
         raise WorkflowError(invalid)
       details = self.oci.request("stack", "get", "--stack-id", stack["id"])

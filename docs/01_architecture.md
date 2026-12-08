@@ -57,6 +57,7 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 | `dev-operator start --all` | `autostart: true` のプロジェクトを起動する |
 | `dev-operator stop --all` | 手動起動したものを含め、すべての開発コンテナを停止する |
 | `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
+| `dev-operator update` | 配布元から取得し、共通イメージとホストの処理を更新する。稼働中のコンテナはそのまま動く |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
 | `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データ、開発ツールの状態、バックアップは保持する |
 
@@ -94,4 +95,23 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 
 OCI Resource Manager の `stateful` スタックが、コンパートメント、共有データボリューム、バックアップ設定を管理する。`stateless` スタックはネットワーク、VM、データボリュームのアタッチメントを管理する。Terraform の状態は Resource Manager がスタックごとに保持する。 [Terraform 設計](02_terraform-design.md)
 
-VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init でホスト管理ユーザー `dev-admin` を作成し、手元の公開鍵を登録する。同じ初期化処理で Docker と systemd の起動処理を用意する。
+VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init でホスト管理ユーザー `dev-admin` を作成し、手元の公開鍵を登録する。同じ初期化処理で、配布元のバケットからホストの処理と開発コンテナの定義を取得し、Docker と systemd の起動処理を用意する。
+
+## 配布と更新
+
+`host/` と `container/` は Object Storage の非公開バケットを経由して VM に届ける。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
+
+```mermaid
+flowchart LR
+  REPO["手元の host/ と container/"] -->|"make apply"| BUCKET["bucket-rde-source"]
+  BUCKET -->|"初回起動、dev-operator update"| VM["/opt/common-dev"]
+  VM -->|"docker build"| IMAGE["共通イメージ"]
+  IMAGE -->|"create、recreate"| C["開発コンテナ"]
+```
+
+| 置き場所 | 内容 | 変更の反映 |
+|---|---|---|
+| `terraform/modules/dev_environment/bootstrap/` | バケットから取得して `host/install.sh` を呼ぶ処理。`user_data` に入る | VM の置き換え |
+| `host/`、`container/` | 上記以外のすべて | `dev-operator update` |
+
+初回起動と更新は同じ `host/install.sh` を使う。イメージのビルドに成功してから `/opt/common-dev` を切り替えるため、失敗時はそれまでの状態が残る。VM は取得したスクリプトを root で実行するので、バケットへの書き込み権限は VM の root 権限に相当する。 [更新手順](../usage/07_update_environment.md)

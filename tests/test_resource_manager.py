@@ -22,6 +22,8 @@ class FakeOci:
       "compartment_ocid": "child-a",
       "availability_domain": "ad-1",
       "data_volume_id": "volume-a",
+      "source_namespace": "namespace-a",
+      "source_bucket": "bucket-a",
       "public_ipv4": "198.51.100.23",
     }
 
@@ -121,19 +123,34 @@ class ResourceManagerTests(unittest.TestCase):
     self.app.plan("stateful")
     self.app.apply("stateful")
 
-  def test_package_uses_terraform_relative_root(self):
+  def test_package_contains_terraform_and_vm_sources(self):
     for name in (".terraform/cache", "topology.tftest.hcl", "private.tfvars"):
       path = self.tf_file.parent / name
       path.parent.mkdir(parents=True, exist_ok=True)
       path.write_text("ignore")
+    sources = {
+      "host/install.sh": True, "host/dev_operator/__main__.py": True,
+      "terraform/modules/dev_environment/bootstrap/update.sh": True, "container/Dockerfile": True, "container/.dockerignore": True, "container/dotfiles/zsh/dot.zshrc": True,
+      "host/dev_operator/__pycache__/x.pyc": False, "container/.DS_Store": False, "docs/guide.md": False,
+    }
+    for name in sources:
+      path = self.root / name
+      path.parent.mkdir(parents=True, exist_ok=True)
+      path.write_text("source")
     archive = self.root / "fixture.zip"
-    rm.package(self.root / "terraform", archive, "stateless")
+    rm.package(self.root, archive, "stateful")
+    with zipfile.ZipFile(archive) as bundle:
+      self.assertFalse([name for name in bundle.namelist() if not name.startswith("terraform/")])
+    rm.package(self.root, archive, "stateless")
     with zipfile.ZipFile(archive) as bundle:
       self.assertEqual(
         sorted(bundle.namelist()),
-        ["env/personal/stateless/main.tf", "env/personal/stateless/terraform.tfvars.json", "modules/dev_environment/main.tf"],
+        sorted([
+          "terraform/env/personal/stateless/main.tf", "terraform/env/personal/stateless/terraform.tfvars.json",
+          "terraform/modules/dev_environment/main.tf", *(name for name, included in sources.items() if included),
+        ]),
       )
-      self.assertEqual(bundle.read("env/personal/stateless/terraform.tfvars.json"), self.stateless_file.read_bytes())
+      self.assertEqual(bundle.read("terraform/env/personal/stateless/terraform.tfvars.json"), self.stateless_file.read_bytes())
 
   def test_oci_cli_handles_empty_list_responses(self):
     oci = rm.Oci(rm.Config.load(self.root))
@@ -156,10 +173,10 @@ class ResourceManagerTests(unittest.TestCase):
     stack = self.oci.stacks["stack-rde-stateless"]
     self.assertEqual(
       stack["variables"],
-      {"region": "test-region", "compartment_ocid": "child-a", "data_volume_id": "volume-a", "availability_domain": "ad-1"},
+      {"region": "test-region", "compartment_ocid": "child-a", "data_volume_id": "volume-a", "availability_domain": "ad-1", "source_namespace": "namespace-a", "source_bucket": "bucket-a"},
     )
     with zipfile.ZipFile(io.BytesIO(stack["archive"])) as archive:
-      self.assertEqual(json.loads(archive.read("env/personal/stateless/terraform.tfvars.json")), self.stateless_inputs)
+      self.assertEqual(json.loads(archive.read("terraform/env/personal/stateless/terraform.tfvars.json")), self.stateless_inputs)
     self.assertEqual(self.oci.stacks["stack-rde-stateful"]["variables"], {})
 
   def test_stateless_plan_refuses_local_override_of_stateful_output(self):
@@ -187,7 +204,7 @@ class ResourceManagerTests(unittest.TestCase):
           stack["variables"]["region"] = "other-region"
         elif change == "archive":
           with zipfile.ZipFile(self.root / "changed.zip", "w") as bundle:
-            bundle.writestr("env/personal/stateless/main.tf", "change")
+            bundle.writestr("terraform/env/personal/stateless/main.tf", "change")
           stack["archive"] = (self.root / "changed.zip").read_bytes()
         else:
           self.oci.jobs["stack-rde-stateless"].insert(0, {"id": "new-job", "operation": "PLAN", "lifecycle-state": "SUCCEEDED"})
@@ -227,7 +244,10 @@ class ResourceManagerTests(unittest.TestCase):
     self.stateful_apply()
     self.app.plan("stateless")
     self.app.apply("stateless")
-    self.oci.associated = [{"resource-type": "oci_core_instance", "resource-id": "ocid1.instance.oc1..current"}]
+    self.oci.associated = [
+      {"resource-type": "oci_core_instance", "resource-id": "ocid1.instance.oc1..current"},
+      {"resource-type": "oci_objectstorage_object", "resource-id": "n/namespace-a/b/bucket-a/o/host/install.sh"},
+    ]
     with self.assertRaisesRegex(rm.WorkflowError, "停止"), patch("builtins.input", return_value="stack-rde-stateless"):
       self.app.destroy()
     self.oci.instance_lifecycle = "STOPPED"

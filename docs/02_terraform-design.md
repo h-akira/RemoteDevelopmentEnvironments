@@ -8,8 +8,11 @@ OCI Resource Manager に、データを保持する `stateful` と開発環境�
 テナンシーのルートコンパートメント
 ├── stack-rde-stateful
 ├── stack-rde-stateless
+├── dynamic-group-rde-vm（stateful が管理。子コンパートメント内の VM が対象）
 └── compartment-rde-main（persistent_foundation が管理）
     ├── 共有データボリュームとバックアップ設定（stateful が管理）
+    ├── 配布用バケットと VM の読み取りポリシー（stateful が管理）
+    ├── バケット内の host/ と container/ のファイル（stateless が管理）
     └── VM、ネットワーク、ボリュームの接続（stateless が管理）
 ```
 
@@ -48,8 +51,9 @@ terraform/
 | `compartment_ocid` | `string` | 作成した開発環境用の子コンパートメントの OCID |
 | `data_volume_id` | `string` | 共有データボリュームの OCID |
 | `availability_domain` | `string` | 作成したデータボリュームの可用性ドメイン |
+| `source_namespace`、`source_bucket` | `string` | 配布用バケットの名前空間と名前 |
 
-`stateful` のルートはこの 3 件をそのままスタック出力にする。
+`stateful` のルートはこの 5 件をそのままスタック出力にする。
 
 ### `dev_environment`
 
@@ -58,6 +62,7 @@ terraform/
 | `compartment_ocid` | `string` | `stateful` の出力。VM とネットワークを配置する子コンパートメント |
 | `availability_domain` | `string` | `stateful` の出力。VM とボリュームを同じ可用性ドメインに置く |
 | `data_volume_id` | `string` | `stateful` の出力。VM に接続する既存のボリューム |
+| `source_namespace`、`source_bucket` | `string` | `stateful` の出力。`host/` と `container/` を登録し、VM が取得するバケット |
 | `ssh_source_cidr` | `string` | `stateless` スタックの変数。自宅の公開 IPv4 の `/32` |
 | `ssh_public_key` | `string` | `stateless` スタックの変数。手元の公開鍵 |
 | `initialize_data_volume` | `bool` | `stateless` スタックの変数。既定値は `false`。新規の空ボリュームを初期化する場合だけ `true` |
@@ -71,15 +76,15 @@ terraform/
 
 `stateless` のルートは `public_ipv4` をそのままスタック出力にする。`region` は永続側の `terraform.tfvars.json` で設定し、VM 側にも同じ値を渡す。
 
-`dev_environment` は、VM の `user_data` にホスト管理ユーザー `dev-admin`、`ssh_authorized_keys`、Docker と `dev-operator` のインストール処理を定義する。初期化の許可はインスタンスの `common_dev_initialize` メタデータに渡し、cloud-init の初回設定で読み取る。データボリュームはパラバーチャライズド接続で、OCI プラットフォームイメージの固定デバイスパス `/dev/oracleoci/oraclevdb` に割り当てる。 [cloud-init のユーザー設定](https://docs.cloud-init.io/en/latest/reference/yaml_examples/user_groups.html#add-users-to-the-system) [OCI の固定デバイスパス](https://docs.oracle.com/en-us/iaas/Content/Block/References/consistentdevicepaths.htm)
+`dev_environment` は、VM の `user_data` にホスト管理ユーザー `dev-admin`、`ssh_authorized_keys`、配布用バケットから取得してインストールを始める処理を定義する。Docker や `dev-operator` の導入は、取得した `host/install.sh` が行う。`host/` と `container/` の各ファイルは `oci_objectstorage_object` として登録し、変更しても VM は置き換わらない。初期化の許可はインスタンスの `common_dev_initialize` メタデータに渡し、cloud-init の初回設定で読み取る。データボリュームはパラバーチャライズド接続で、OCI プラットフォームイメージの固定デバイスパス `/dev/oracleoci/oraclevdb` に割り当てる。 [cloud-init のユーザー設定](https://docs.cloud-init.io/en/latest/reference/yaml_examples/user_groups.html#add-users-to-the-system) [OCI の固定デバイスパス](https://docs.oracle.com/en-us/iaas/Content/Block/References/consistentdevicepaths.htm)
 
 ## Resource Manager での受け渡し
 
 1. `make stateful-plan` と `make stateful-apply` で、永続側のスタックを計画・適用する。
-2. `make plan` は永続側の状態から `compartment_ocid`、`availability_domain`、`data_volume_id` を読み、VM 側の同名の変数に渡す。
+2. `make plan` は永続側の状態から `compartment_ocid`、`availability_domain`、`data_volume_id`、`source_namespace`、`source_bucket` を読み、VM 側の同名の変数に渡す。
 3. `make apply` で VM 側の確認済み計画を適用する。VM の `public_ipv4` は適用後と `make outputs` で確認できる。
 
-Plan は `terraform/` の構成と、対象スタックの作業ディレクトリにある `terraform.tfvars.json` をパッケージ化する。Resource Manager 上の Terraform 1.5.x がそのファイルを自動で読み込む。VM 側のリージョンと永続側の出力は Resource Manager のスタック変数として渡す。OCI CLI の認証は `OCI_CLI_PROFILE`、`OCI_CLI_AUTH` などの標準設定を使う。 [Resource Manager の構成ファイル要件](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Concepts/terraformconfigresourcemanager.htm) [OCI CLI の環境変数](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clienvironmentvariables.htm)
+Plan は `terraform/` の構成（VM 側では `host/` と `container/` も含む）と、対象スタックの作業ディレクトリにある `terraform.tfvars.json` をパッケージ化する。Resource Manager 上の Terraform 1.5.x がそのファイルを自動で読み込む。VM 側のリージョンと永続側の出力は Resource Manager のスタック変数として渡す。OCI CLI の認証は `OCI_CLI_PROFILE`、`OCI_CLI_AUTH` などの標準設定を使う。 [Resource Manager の構成ファイル要件](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Concepts/terraformconfigresourcemanager.htm) [OCI CLI の環境変数](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clienvironmentvariables.htm)
 
 Apply は、`tmp/resource-manager/` に記録した成功済み Plan が直近のジョブであり、ローカルとスタックの構成・入力値が一致することを確認してから、その Plan ジョブを指定する。 [Apply ジョブ](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Tasks/create-job-apply.htm)
 

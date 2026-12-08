@@ -49,3 +49,31 @@ resource "oci_core_volume_backup_policy_assignment" "shared" {
   asset_id  = oci_core_volume.shared.id
   policy_id = oci_core_volume_backup_policy.daily.id
 }
+
+data "oci_objectstorage_namespace" "tenancy" {
+  compartment_id = var.tenancy_ocid
+}
+
+# The VM runs these files as root, so write access to this bucket is equivalent to root on the VM.
+resource "oci_objectstorage_bucket" "source" {
+  compartment_id = oci_identity_compartment.dev.id
+  namespace      = data.oci_objectstorage_namespace.tenancy.namespace
+  name           = "bucket-rde-source"
+  access_type    = "NoPublicAccess"
+}
+
+resource "oci_identity_dynamic_group" "vm" {
+  compartment_id = var.tenancy_ocid
+  name           = "dynamic-group-rde-vm"
+  description    = "Development VM instances in compartment-rde-main."
+  matching_rule  = "instance.compartment.id = '${oci_identity_compartment.dev.id}'"
+}
+
+resource "oci_identity_policy" "vm_source" {
+  compartment_id = oci_identity_compartment.dev.id
+  name           = "policy-rde-vm-source"
+  description    = "Allow the development VM to read its source files."
+  statements = [
+    "Allow dynamic-group ${oci_identity_dynamic_group.vm.name} to read objects in compartment id ${oci_identity_compartment.dev.id} where target.bucket.name='${oci_objectstorage_bucket.source.name}'",
+  ]
+}

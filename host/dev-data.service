@@ -8,8 +8,8 @@ Type=oneshot
 RemainAfterExit=yes
 TimeoutStartSec=360
 EnvironmentFile=/etc/common-dev/volume.env
-ExecStart=/bin/bash /opt/common-dev/volume.sh ${DEV_DATA_DEVICE} ${INITIALIZE_DATA_VOLUME}
-ExecStop=/bin/bash /opt/common-dev/volume.sh unmount
+ExecStart=/bin/bash /opt/common-dev/host/volume.sh ${DEV_DATA_DEVICE} ${INITIALIZE_DATA_VOLUME}
+ExecStop=/bin/bash /opt/common-dev/host/volume.sh unmount
 
 [Install]
 WantedBy=multi-user.target

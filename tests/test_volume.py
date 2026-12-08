@@ -88,7 +88,7 @@ class VolumeTests(unittest.TestCase):
     result, trace = self.run_volume(device="unmount", MOUNTED_DEVICE="/dev/oracleoci/oraclevdb")
     self.assertEqual(result.returncode, 0, result.stderr)
     self.assertEqual(trace.splitlines()[-1], "umount -- /srv/dev-data")
-    self.assertIn("ExecStop=/bin/bash /opt/common-dev/volume.sh unmount", (HOST / "dev-data.service").read_text())
+    self.assertIn("ExecStop=/bin/bash /opt/common-dev/host/volume.sh unmount", (HOST / "dev-data.service").read_text())
 
   def test_metadata_guard_preserves_oci_dns(self):
     tool = self.trace.parent / "iptables"

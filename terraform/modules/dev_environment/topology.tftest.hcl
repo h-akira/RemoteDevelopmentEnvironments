@@ -6,6 +6,8 @@ variables {
   compartment_ocid    = "ocid1.compartment.oc1..child"
   availability_domain = "test:US-ASHBURN-AD-1"
   data_volume_id      = "ocid1.volume.oc1.iad.data"
+  source_namespace    = "namespace"
+  source_bucket       = "bucket-rde-source"
   ssh_source_cidr     = "203.0.113.42/32"
   ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test"
   instance_image_id   = "ocid1.image.oc1.iad.ubuntu"
@@ -95,4 +97,26 @@ run "rejects_open_ssh_cidr" {
   }
 
   expect_failures = [var.ssh_source_cidr]
+}
+
+run "delivers_sources_through_object_storage" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name in ["host/install.sh", "host/dev_operator/__main__.py", "container/Dockerfile", "container/.dockerignore", "container/dotfiles/zsh/dot.zshrc"] :
+      oci_objectstorage_object.source[name].content == file("../../../${name}") && oci_objectstorage_object.source[name].bucket == "bucket-rde-source"
+    ])
+    error_message = "Every host and container file must be uploaded under its repository path."
+  }
+
+  assert {
+    condition     = !anytrue([for name in keys(oci_objectstorage_object.source) : strcontains(name, "__pycache__")])
+    error_message = "Generated files must not be uploaded."
+  }
+
+  assert {
+    condition     = toset([for item in local.cloud_config.write_files : item.path]) == toset(["/etc/common-dev/authorized_keys", "/etc/common-dev/volume.env", "/etc/common-dev/source.env", "/usr/local/lib/common-dev/fetch.py", "/usr/local/lib/common-dev/update.sh"])
+    error_message = "Only the bootstrap may be embedded in user_data, because changing it replaces the VM."
+  }
 }

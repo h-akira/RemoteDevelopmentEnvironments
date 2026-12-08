@@ -22,7 +22,7 @@ Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Git、vim�
 | tmux | プレフィックスは `Ctrl-q`。`プレフィックス` → `\` / `-` で画面分割 |
 | vim | `Ctrl-n` でファイルブラウザ、`Tab` でキーワード補完。補助的な編集向けで、LSP は含まない |
 
-プロンプトの記号が崩れる場合は、**手元の端末**のフォントを Nerd Font（[Powerlevel10k の推奨フォント](https://github.com/romkatv/powerlevel10k#fonts)）にします。zsh の履歴は、コンテナを作り直すと消えます。
+プロンプトの記号が崩れる場合は、**手元の端末**のフォントを Nerd Font（[Powerlevel10k の推奨フォント](https://github.com/romkatv/powerlevel10k#fonts)）にします。zsh の履歴はシェルを終了したときに保存され、コンテナや VM を停止・再開しても残ります。開いたままのシェルの履歴は停止時に失われることがあり、コンテナを作り直すとすべて消えます。
 
 ## OS パッケージを入れる
 
@@ -33,7 +33,7 @@ sudo apt update
 sudo apt install tree hostname
 ```
 
-導入したパッケージは、同じコンテナを停止・再開しても残ります。コンテナや VM を作り直すと共通イメージから起動するため、追加パッケージは入れ直します。再構築時にも使う導入手順は `/workspace` に保存します。
+導入したパッケージは、同じコンテナを停止・再開しても残ります。コンテナや VM を作り直すと共通イメージから起動するため、追加パッケージは入れ直します。再構築時にも使う導入手順は `/workspace` に保存します。どのプロジェクトでも使うものは、[共通イメージに追加](07_update_environment.md)します。
 
 ## Claude Code と Codex を使う
 

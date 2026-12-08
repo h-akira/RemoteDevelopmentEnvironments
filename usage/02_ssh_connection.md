@@ -28,4 +28,4 @@ ssh oci-dev
 
 初回接続では、表示されたホスト鍵の指紋を、OCI コンソールの VM のコンソール履歴に出力された指紋と照合します。OCI CLI で履歴を取得する場合は、`oci compute console-history get-content` の `--length 1048576` を指定すると、起動時のホスト鍵の記録まで確認できます。 [OCI のコンソール履歴](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/displayingconsole.htm)
 
-接続した直後は、ホスト上で `cloud-init status --wait` を実行して初回設定の完了を確認します。`findmnt /srv/dev-data` でデータボリュームのマウントを確認したあと、[プロジェクトを作成](03_project_management.md#プロジェクトを作る)できます。初回設定でエラーが出た場合は、ホストで `sudo journalctl -u cloud-final -u dev-data.service` を確認します。
+接続した直後は、ホスト上で `cloud-init status --wait` を実行して初回設定の完了を確認します。`findmnt /srv/dev-data` でデータボリュームのマウントを確認したあと、[プロジェクトを作成](03_project_management.md#プロジェクトを作る)できます。初回設定では共通イメージも作るため、完了まで時間がかかります。エラーが出た場合は、ホストで `sudo journalctl -u cloud-final -u dev-data.service` を確認し、原因を解消してから[初回設定を再実行](07_update_environment.md#うまくいかないとき)します。

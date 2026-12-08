@@ -19,6 +19,8 @@ module "dev_environment" {
   compartment_ocid       = var.compartment_ocid
   availability_domain    = var.availability_domain
   data_volume_id         = var.data_volume_id
+  source_namespace       = var.source_namespace
+  source_bucket          = var.source_bucket
   ssh_source_cidr        = var.ssh_source_cidr
   ssh_public_key         = var.ssh_public_key
   initialize_data_volume = var.initialize_data_volume

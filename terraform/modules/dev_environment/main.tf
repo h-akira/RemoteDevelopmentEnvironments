@@ -76,7 +76,19 @@ resource "oci_core_subnet" "dev" {
   security_list_ids          = [oci_core_security_list.ssh.id]
 }
 
+resource "oci_objectstorage_object" "source" {
+  for_each = local.source_files
+
+  namespace = var.source_namespace
+  bucket    = var.source_bucket
+  object    = each.value
+  content   = file("${local.repository_root}/${each.value}")
+}
+
 resource "oci_core_instance" "dev" {
+  # The first boot downloads the sources. Later changes to them do not replace the VM.
+  depends_on = [oci_objectstorage_object.source]
+
   compartment_id      = var.compartment_ocid
   availability_domain = var.availability_domain
   display_name        = "vm-rde-main"
