@@ -163,6 +163,20 @@ class Runtime:
     if self.is_running(project):
       self.docker("stop", self.resource_name(project))
 
+  def recreate(self, project: Project) -> None:
+    """Replace the container with one from the current image, keeping project data."""
+    container = self.inspect("container", project)
+    if container is None:
+      return
+    # Fail before removing anything when the replacement image is unavailable.
+    self.docker("image", "inspect", self.image)
+    running = container["State"]["Running"]
+    if running:
+      self.docker("stop", self.resource_name(project))
+    self.docker("rm", self.resource_name(project))
+    if running:
+      self.start(project)
+
   def delete(self, project: Project) -> None:
     container = self.inspect("container", project)
     network = self.inspect("network", project)

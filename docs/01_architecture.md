@@ -38,7 +38,16 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 
 ## プロジェクト管理
 
-開発コンテナは、公式の `ubuntu:24.04` に `openssh-server`、Git、`sudo`、VS Code Remote - SSH に必要なツールを加えた共通イメージを使う。イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 2 GiB、CPU 0.75 コア相当、PID 512 とする。
+開発コンテナは、公式の `ubuntu:24.04` を元にした共通イメージを使う。定義は `container/`、VM で動く管理処理は `host/` に置く。
+
+| 分類 | イメージに含むもの |
+|---|---|
+| 接続と基本操作 | `openssh-server`、Git、`sudo`、VS Code Remote - SSH に必要なツール |
+| 開発ツール | Node.js 26、Python 3、Claude Code、Codex |
+| シェルと端末 | zsh（ログインシェル）、tmux、vim |
+
+シェル、エディタ、tmux の設定は `container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
+イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 2 GiB、CPU 0.75 コア相当、PID 512 とする。
 
 `dev-operator` はホスト上で動く Python の CLI で、サブコマンドの引数に `argparse` を使う。`/srv/dev-data/projects.yaml` をマスター YAML とし、プロジェクト名をキーに、固定のランダム ID、SSH ポート、一括起動の対象を示す `autostart` を記録する。`dev-operator create` は `autostart: true` で登録し、コンテナを起動して SSH 設定を表示する。`dev-operator list` では YAML の設定と実際の稼働状態を確認できる。
 
@@ -47,6 +56,7 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 | `dev-operator start <名前>` / `stop <名前>` | 指定した開発コンテナを起動または停止する |
 | `dev-operator start --all` | `autostart: true` のプロジェクトを起動する |
 | `dev-operator stop --all` | 手動起動したものを含め、すべての開発コンテナを停止する |
+| `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
 | `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データ、開発ツールの状態、バックアップは保持する |
 

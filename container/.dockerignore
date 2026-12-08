@@ -1,3 +1,5 @@
 *
 !Dockerfile
 !container-entrypoint.sh
+!dotfiles
+!dotfiles/**

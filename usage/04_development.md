@@ -12,20 +12,32 @@
 
 作業ファイルは `/workspace` に置きます。[Git を使う場合](05_forgejo.md)も、作業ツリーを `/workspace` 配下に置きます。
 
+## 最初から使えるツール
+
+Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Git、vim、tmux が入っています。ログインシェルは zsh です。
+
+| 対象 | 設定の概要 |
+|---|---|
+| zsh | プロンプトは Powerlevel10k。`Ctrl-R` で履歴検索 |
+| tmux | プレフィックスは `Ctrl-q`。`プレフィックス` → `\` / `-` で画面分割 |
+| vim | `Ctrl-n` でファイルブラウザ、`Tab` でキーワード補完。補助的な編集向けで、LSP は含まない |
+
+プロンプトの記号が崩れる場合は、**手元の端末**のフォントを Nerd Font（[Powerlevel10k の推奨フォント](https://github.com/romkatv/powerlevel10k#fonts)）にします。zsh の履歴は、コンテナを作り直すと消えます。
+
 ## OS パッケージを入れる
 
 開発コンテナに `developer` で SSH 接続し、必要な Ubuntu パッケージをインストールします。`sudo` はパスワード入力なしで実行できます。
 
 ```sh
 sudo apt update
-sudo apt install vim-tiny hostname
+sudo apt install tree hostname
 ```
 
 導入したパッケージは、同じコンテナを停止・再開しても残ります。コンテナや VM を作り直すと共通イメージから起動するため、追加パッケージは入れ直します。再構築時にも使う導入手順は `/workspace` に保存します。
 
 ## Claude Code と Codex を使う
 
-コンテナにインストールした `claude` と `codex` を `/workspace` で起動し、プロジェクトごとに初回ログインします。`~/.claude` と `~/.codex` は、それぞれプロジェクト専用の保存先です。ログイン後は、Claude Code なら `claude --resume`、Codex なら `codex resume` で過去の会話を選べます。
+`claude` と `codex` を `/workspace` で起動し、プロジェクトごとに初回ログインします。`~/.claude` と `~/.codex` は、それぞれプロジェクト専用の保存先です。ログイン後は、Claude Code なら `claude --resume`、Codex なら `codex resume` で過去の会話を選べます。
 
 同じ共有ボリュームでコンテナや VM を再作成すると、会話履歴、設定、ファイルに保存した有効なログインを引き継げます。ログインが失効した場合は再認証します。認証ファイルは各ツールの保存先に置き、Git の作業ツリーは `/workspace` に置きます。
 

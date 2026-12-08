@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import yaml
 
-HOST = Path(__file__).resolve().parents[1] / "terraform/modules/dev_environment/host"
+HOST = Path(__file__).resolve().parents[1] / "host"
 sys.path.insert(0, str(HOST))
 
 from dev_operator.__main__ import Application, main
@@ -39,6 +39,9 @@ class FakeRuntime:
   def delete(self, project):
     self.calls.append(("delete", project.name))
     self.running.discard(project.name)
+
+  def recreate(self, project):
+    self.calls.append(("recreate", project.name))
 
   def is_running(self, project):
     return project.name in self.running
@@ -114,6 +117,44 @@ class OperatorTests(unittest.TestCase):
       runtime.start(project)
     docker.assert_called_with("start", "common-dev-aaaaaaaaaaaa")
     self.assertFalse((storage / "workspace").exists())
+
+  def test_recreate_replaces_container_and_keeps_running_state(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    for running in (True, False):
+      with self.subTest(running=running), patch.object(runtime, "inspect", return_value={"State": {"Running": running}}), patch.object(runtime, "docker") as docker, patch.object(runtime, "start") as start:
+        runtime.recreate(project)
+        commands = [call.args[:2] for call in docker.call_args_list]
+        expected = [("image", "inspect")]
+        if running:
+          expected.append(("stop", "common-dev-aaaaaaaaaaaa"))
+        expected.append(("rm", "common-dev-aaaaaaaaaaaa"))
+        self.assertEqual(commands, expected)
+        self.assertEqual(start.call_count, int(running))
+
+  def test_recreate_keeps_container_when_image_is_missing(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    with patch.object(runtime, "inspect", return_value={"State": {"Running": True}}), patch.object(runtime, "docker", side_effect=ProjectError("no image")) as docker, self.assertRaises(ProjectError):
+      runtime.recreate(project)
+    docker.assert_called_once_with("image", "inspect", runtime.image)
+
+  def test_recreate_without_container_does_nothing(self):
+    runtime = Runtime(self.root, self.root / "authorized_keys")
+    with patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker") as docker:
+      runtime.recreate(Project("sample", id="aaaaaaaaaaaa", ssh_port=22001))
+    docker.assert_not_called()
+
+  def test_recreate_command_targets_registered_projects(self):
+    for args in (("create", "first"), ("create", "second"), ("autostart", "second", "off"), ("create", "removed"), ("delete", "removed")):
+      self.assertEqual(self.invoke(*args)[0], 0)
+    before = self.load()
+    self.runtime.calls.clear()
+    self.assertEqual(self.invoke("recreate", "first")[0], 0)
+    self.assertEqual(self.invoke("recreate", "--all")[0], 0)
+    self.assertEqual(self.runtime.calls, [("recreate", "first"), ("recreate", "first"), ("recreate", "second")])
+    self.assertNotEqual(self.invoke("recreate", "removed")[0], 0)
+    self.assertEqual(self.load(), before)
 
   def test_invalid_registry_leaves_runtime_untouched(self):
     for broken in (

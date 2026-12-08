@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 "${PYTHON:-env/bin/python}" - <<'PY'
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import uuid
 from pathlib import Path
 
 root = Path.cwd()
-host = root / "terraform/modules/dev_environment/host"
+host = root / "host"
 sys.path.insert(0, str(host))
 from dev_operator.__main__ import Application, main
 from dev_operator.registry import Registry
@@ -55,8 +56,36 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
       capture_output=True,
     ).stdout.strip()
 
-  run("docker", "build", "--tag", tag, str(host))
+  run("docker", "build", "--tag", tag, str(root / "container"))
+
+  def image(command):
+    # No network: everything must already be installed in the image.
+    return run(
+      "docker", "run", "--rm", "--network", "none", "--entrypoint", "", "--user", "developer",
+      "--env", "HOME=/home/developer", "--env", "TERM=xterm-256color", tag, "sh", "-c", command,
+      capture_output=True,
+    ).stdout.strip()
+
   try:
+    config = run("docker", "image", "inspect", tag, "--format", "{{json .Config.Env}}", capture_output=True).stdout
+    assert "/home/developer" not in config, config
+    assert image("getent passwd developer | cut -d: -f7") == "/usr/bin/zsh"
+    assert image("zsh -c 'node --version'").startswith("v26.")
+    image("zsh -ec 'npm --version; claude --version; codex --version; python3 -m venv /tmp/venv; tmux -V; vim --version'")
+    assert image("zsh -c 'command -v claude; command -v codex'") == "/home/developer/.local/bin/claude\n/home/developer/.local/bin/codex"
+    shell = image("""zsh -ic 'print -r -- "$+functions[p10k] $+functions[zinit] $options[autocd]"; bindkey "^R"; locale charmap' 2>&1""")
+    assert shell.splitlines() == ['1 1 on', '"^R" history-search-multi-word', 'UTF-8'], shell
+    editor = image("""vim -N -es -i NONE -u ~/.vimrc -c 'redir! > /tmp/vim.txt' -c 'echo g:colors_name exists(":NERDTree") exists(":TComment")' -c 'scriptnames' -c 'redir END' -c 'qa!'; cat /tmp/vim.txt""")
+    assert "atom-dark-256 2 2" in editor, editor
+    assert not any(word in editor for word in ("copilot", "ddc", "denops", "lsp")), editor
+    prompt = image("tmux new-session -d && sleep 4 && tmux capture-pane -e -p && tmux kill-server")
+    assert re.search(r"\x1b\[38;5;50m", prompt), repr(prompt)
+    assert image("git config init.defaultBranch; git config pull.rebase") == "main\nfalse"
+    assert image("command -v deno || true") == ""
+    # Build-time tool state must not leak into new projects.
+    image("test ! -e ~/.claude && test ! -e ~/.codex && test ! -e ~/.claude.json")
+    tmux = image("tmux new-session -d && sleep 2 && tmux show-options -gv prefix && tmux show-options -gv status-right && tmux kill-server")
+    assert tmux.startswith("C-q\n") and "plugins/tmux/scripts/cpu_info.sh" in tmux, tmux
     cli("create", "smoke-first")
     cli("create", "smoke-second")
     projects = registry.load()
@@ -79,8 +108,8 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     ssh(first, "test ! -e /workspace/claude && test ! -e /workspace/codex")
     assert ssh(first, "id -un; id -u; echo data > /workspace/first.txt") == "developer\n10001"
     assert ssh(first, "sudo -n id -u") == "0"
-    ssh(first, "sudo -n apt-get -qq update && sudo -n apt-get -qq install -y --no-install-recommends hostname vim-tiny")
-    assert ssh(first, "command -v hostname >/dev/null && command -v vi >/dev/null && id -un") == "developer"
+    ssh(first, "sudo -n apt-get -qq update && sudo -n apt-get -qq install -y --no-install-recommends hostname tree")
+    assert ssh(first, "command -v hostname >/dev/null && command -v tree >/dev/null && id -un") == "developer"
     assert ssh(second, "test ! -e /workspace/first.txt && id -un") == "developer"
     second_ip = next(iter(runtime.inspect("container", second)["NetworkSettings"]["Networks"].values()))["IPAddress"]
     result = subprocess.run(
@@ -95,7 +124,15 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     cli("start", "--all")
     assert runtime.is_running(first) and not runtime.is_running(second)
     assert ssh(first, "cat /workspace/first.txt") == "data"
-    ssh(first, "command -v hostname >/dev/null && command -v vi >/dev/null")
+    ssh(first, "command -v hostname >/dev/null && command -v tree >/dev/null")
+    # Recreating picks up the current image: added packages go away, project data stays.
+    old_ids = {name: runtime.inspect("container", item)["Id"] for name, item in (("first", first), ("second", second))}
+    cli("recreate", "--all")
+    assert runtime.inspect("container", first)["Id"] != old_ids["first"]
+    assert runtime.is_running(first) and not runtime.is_running(second)
+    assert runtime.inspect("container", second) is None
+    assert ssh(first, "cat /workspace/first.txt; command -v tree >/dev/null || echo removed") == "data\nremoved"
+    assert ssh(first, "node --version && claude --version >/dev/null && echo ok").endswith("ok")
     previous_id = runtime.inspect("container", first)["Id"]
     runtime.delete(first)
     cli("start", "smoke-first")
@@ -111,7 +148,7 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     assert (storage / "codex" / "auth.json").read_text().strip() == "codex-auth-fixture"
     assert runtime.inspect("container", first) is None
     assert runtime.inspect("network", first) is None
-    print("コンテナ2件の SSH、sudo、プロジェクト分離、停止・再開、再作成後の開発データとツール状態の保持を確認しました。")
+    print("コンテナ2件の SSH、sudo、プロジェクト分離、停止・再開、再作成後の開発データとツール状態の保持、標準ツールとシェル設定を確認しました。")
   finally:
     for project in registry.load().values():
       runtime.delete(project)

@@ -93,6 +93,12 @@ class Application:
           if args.all else [self.get(projects, args.name)]
         )
         self.for_each(self.runtime.stop, targets)
+      elif args.command == "recreate":
+        targets = (
+          [item for item in projects.values() if not item.deleted]
+          if args.all else [self.get(projects, args.name)]
+        )
+        self.for_each(self.runtime.recreate, targets)
       elif args.command == "autostart":
         project = self.get(projects, args.name)
         projects[project.name] = replace(project, autostart=args.enabled == "on")
@@ -137,7 +143,10 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   commands.add_parser("list", help="登録済みのプロジェクトを表示します。")
   for command, help_text in (("create", "作成して起動します。"), ("delete", "コンテナとネットワークを削除します。")):
     commands.add_parser(command, help=help_text).add_argument("name", metavar="プロジェクト名")
-  for command, help_text in (("start", "プロジェクトを起動します。"), ("stop", "プロジェクトを停止します。")):
+  for command, help_text in (
+    ("start", "プロジェクトを起動します。"), ("stop", "プロジェクトを停止します。"),
+    ("recreate", "現在のイメージでコンテナを作り直します。"),
+  ):
     target = commands.add_parser(command, help=help_text).add_mutually_exclusive_group(required=True)
     target.add_argument("name", nargs="?", metavar="プロジェクト名")
     target.add_argument("--all", action="store_true", help="対象プロジェクトをまとめて操作します。")

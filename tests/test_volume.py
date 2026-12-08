@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HOST = Path(__file__).resolve().parents[1] / "terraform/modules/dev_environment/host"
+HOST = Path(__file__).resolve().parents[1] / "host"
 
 FAKE_TOOL = """#!/bin/bash
 set -eu
