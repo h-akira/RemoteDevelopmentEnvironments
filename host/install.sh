@@ -8,8 +8,9 @@ current=/opt/common-dev
 export DEBIAN_FRONTEND=noninteractive
 
 # --no-upgrade: upgrading docker.io would restart the running development containers.
+# docker-buildx keeps its build cache apart from images, so `docker image prune` below does not discard it.
 apt-get update
-apt-get install -y --no-install-recommends --no-upgrade curl docker.io e2fsprogs iptables openssh-client
+apt-get install -y --no-install-recommends --no-upgrade curl docker-buildx docker.io e2fsprogs iptables openssh-client
 /usr/local/lib/common-dev/env/bin/python -m pip install --requirement "$new/host/requirements.txt"
 
 # Build before switching, so a failed build leaves the current files and image in use.

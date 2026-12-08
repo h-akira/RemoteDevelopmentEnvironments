@@ -65,7 +65,7 @@ rm /bucket/container/dotfiles/vim/template/template.js
 update --pull --no-cache
 diff -r /bucket /opt/common-dev
 grep -qx 'docker build --pull --no-cache --tag common-dev-workspace:local /opt/common-dev.new/container' /state/trace
-grep -q 'apt-get install .*--no-upgrade' /state/trace
+grep -q 'apt-get install .*--no-upgrade .*docker-buildx' /state/trace
 ! grep -qE 'curl|systemctl (restart|stop)' /state/trace
 test ! -e /opt/common-dev.new && test ! -e /opt/common-dev.old
 
