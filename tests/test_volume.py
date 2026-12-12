@@ -92,9 +92,10 @@ class VolumeTests(unittest.TestCase):
 
   def test_metadata_guard_preserves_oci_dns(self):
     tool = self.trace.parent / "iptables"
-    tool.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$TRACE"\n[ "$2" = -I ]\n')
+    # Arguments are `-w -t <table> -C|-I ...`; report every rule as missing so that it is inserted.
+    tool.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$TRACE"\n[ "$4" = -I ]\n')
     tool.chmod(0o755)
     subprocess.run(["bash", str(HOST / "metadata-guard.sh")], env=self.env, check=True)
-    self.assertIn("-I DOCKER-USER 1 -d 169.254.169.254/32 -p tcp -m multiport --dports 80,443 -j REJECT", self.trace.read_text())
+    self.assertIn("-t filter -I DOCKER-USER 1 -d 169.254.169.254/32 -p tcp -m multiport --dports 80,443 -j REJECT", self.trace.read_text())
     for bridge in ("br-+", "docker0"):
-      self.assertIn(f"-I INPUT 1 -i {bridge} -p tcp --dport 22 -j REJECT", self.trace.read_text())
+      self.assertIn(f"-t filter -I INPUT 1 -i {bridge} -p tcp --dport 22 -j REJECT", self.trace.read_text())

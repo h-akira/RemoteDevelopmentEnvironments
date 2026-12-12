@@ -58,6 +58,10 @@ diff -r /bucket /opt/common-dev
 test -x /usr/local/bin/dev-operator
 grep -qx INITIALIZE_DATA_VOLUME=true /state/volume-at-start
 grep -qx INITIALIZE_DATA_VOLUME=false /etc/common-dev/volume.env
+grep -q 'apt-get install .*--no-upgrade .*tailscale' /state/trace
+grep -qx 'systemctl enable --now tailscaled.service' /state/trace
+test -s /usr/share/keyrings/tailscale-archive-keyring.gpg
+grep -q '^deb \[signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg\] https://pkgs.tailscale.com/stable/ubuntu ' /etc/apt/sources.list.d/tailscale.list
 
 # An update replaces changed files, drops removed ones and forwards build flags.
 echo '# changed' >> /bucket/container/Dockerfile

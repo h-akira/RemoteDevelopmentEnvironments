@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .registry import FIRST_PORT, LAST_PORT, Project, ProjectError, Registry, validate_name
 from .runtime import Runtime
+from .tailnet import Tailnet
 
 DATA = Path("/srv/dev-data")
 DEVICE = Path("/dev/oracleoci/oraclevdb")
@@ -35,10 +36,13 @@ def update(*, no_cache: bool) -> None:
 
 
 class Application:
-  def __init__(self, registry: Registry, runtime: Runtime, check_mount: Callable[[], None]) -> None:
+  def __init__(
+    self, registry: Registry, runtime: Runtime, check_mount: Callable[[], None], tailnet: Tailnet | None = None,
+  ) -> None:
     self.registry = registry
     self.runtime = runtime
     self.check_mount = check_mount
+    self.tailnet = tailnet
 
   def allocate(self, project: Project, projects: dict[str, Project]) -> Project:
     identity = project.id
@@ -115,6 +119,7 @@ class Application:
         project = self.get(projects, args.name, include_deleted=True)
         if not project.deleted:
           self.runtime.delete(project)
+          self.unpublish(project)
           projects[project.name] = replace(project, deleted=True, autostart=False)
           self.registry.save(projects)
 
@@ -128,10 +133,35 @@ class Application:
       targets.append(ready)
     if changed:
       self.registry.save(projects)
-    self.for_each(self.runtime.start, targets)
+    published = self.tailnet is not None and self.tailnet.is_ready()
+
+    def start_one(project: Project) -> None:
+      self.runtime.start(project)
+      if published:
+        self.publish(project)
+
+    self.for_each(start_one, targets)
     if show_ssh:
       for target in targets:
         self.ssh_config(target)
+        if published:
+          print(f"# tailnet: ホストの tailnet 名のポート {target.ssh_port} でも、このコンテナに直接接続できます。")
+
+  def publish(self, project: Project) -> None:
+    # A serve failure must not stop the project: SSH through the host still works.
+    assert self.tailnet is not None and project.ssh_port is not None
+    try:
+      self.tailnet.publish(project.ssh_port)
+    except (ProjectError, OSError) as error:
+      print(f"警告: {project.name} を tailnet に公開できませんでした。{error}", file=sys.stderr)
+
+  def unpublish(self, project: Project) -> None:
+    if self.tailnet is None or project.ssh_port is None or not self.tailnet.is_ready():
+      return
+    try:
+      self.tailnet.unpublish(project.ssh_port)
+    except (ProjectError, OSError) as error:
+      print(f"警告: {project.name} の tailnet への公開を解除できませんでした。{error}", file=sys.stderr)
 
   @staticmethod
   def for_each(action: Callable[[Project], None], projects: list[Project]) -> None:
@@ -164,7 +194,7 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   update_parser = commands.add_parser("update", help="配布元から取得し、ホストの処理と共通イメージを更新します。")
   update_parser.add_argument("--no-cache", action="store_true", help="キャッシュを使わず、ツールも最新版で作り直します。")
   args = parser.parse_args(argv)
-  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEY), check_data_mount)
+  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEY), check_data_mount, Tailnet())
   try:
     if args.command == "update":
       update(no_cache=args.no_cache)
