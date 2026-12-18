@@ -1,11 +1,11 @@
 # 利用ガイド
 
-手元の PC から自分で OCI に開発環境を作り、使い始める手順です。初回は環境の作成から順に進めます。
+ローカルの PC から自分で OCI に開発環境を作り、使い始める手順です。初回は環境の作成から順に進めます。
 
 | やりたいこと | ガイド |
 |---|---|
 | Makefile を使って OCI Resource Manager で環境を作る | [環境を作る](01_environment_setup.md) |
-| 手元の PC から初めてホストに接続する | [初回の SSH 接続](02_ssh_connection.md) |
+| ローカルの PC から初めてホストに接続する | [初回の SSH 接続](02_ssh_connection.md) |
 | プロジェクトを作成・起動・停止・削除する | [プロジェクト管理（dev-operator）](03_project_management.md) |
 | ターミナルや VS Code で作業する | [プロジェクトで開発する](04_development.md) |
 | 開発コンテナのツールや設定を更新する | [VM を入れ替えずに更新する](07_update_environment.md) |

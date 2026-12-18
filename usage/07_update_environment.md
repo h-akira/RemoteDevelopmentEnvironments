@@ -6,12 +6,12 @@
 |---|---|---|
 | 開発コンテナのツール、zsh・vim・tmux の設定 | `container/` | このページの手順 |
 | `dev-operator` などホストの処理 | `host/` | このページの手順 1〜3 |
-| Claude Code、Codex などを新しい版にする | なし | [ツールを最新版にする](#ツールを最新版にする) |
+| Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |
 | VM の形状、OS イメージ、SSH 公開鍵、`bootstrap/` | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |
 
 ## 更新の手順
 
-### 1. 手元で編集して確認する
+### 1. ローカルで編集して確認する
 
 `container/` や `host/` を編集し、リポジトリ直下でイメージを作れることを確認します。
 
@@ -21,7 +21,7 @@ docker build -t rde-workspace:preview container
 
 ### 2. 配布元に反映する
 
-手元で実行します。
+ローカルで実行します。
 
 ```sh
 make plan
@@ -55,9 +55,9 @@ dev-operator recreate sample-project
 
 すべてのプロジェクトに反映するには `dev-operator recreate --all` を使います。残るものと消えるものは[コンテナを作り直す](03_project_management.md#コンテナを作り直す)を参照してください。新しく作るプロジェクトは、最初から更新後のイメージを使います。
 
-## ツールを最新版にする
+## ツールを最新バージョンにする
 
-通常の更新では、変わっていない部分のビルド結果を再利用します。Claude Code や Codex などを新しい版で入れ直すには、ホストで次を実行します。手元での編集と `make apply` は不要です。
+通常の更新では、変わっていない部分のビルド結果を再利用します。Claude Code や Codex などを新しいバージョンで入れ直すには、ホストで次を実行します。ローカルでの編集と `make apply` は不要です。
 
 ```sh
 dev-operator update --no-cache

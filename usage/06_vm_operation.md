@@ -25,7 +25,7 @@ VM の操作は、開発を一時中断するときや、OCI のコンピュー�
 
 ## VM を削除・置き換えする
 
-作業を `/workspace` に保存し、編集やビルドを終えます。VM を置き換える場合は、手元の `make plan` で置き換えの対象を確認します。ホストに接続した状態で、次の順に実行します。いずれかが失敗した場合は原因を確認してから進みます。
+作業を `/workspace` に保存し、編集やビルドを終えます。VM を置き換える場合は、ローカルの `make plan` で置き換えの対象を確認します。ホストに接続した状態で、次の順に実行します。いずれかが失敗した場合は原因を確認してから進みます。
 
 ```sh
 sudo systemctl stop dev-projects.service
@@ -36,11 +36,11 @@ if findmnt --mountpoint /srv/dev-data; then
 fi
 ```
 
-`findmnt --mountpoint /srv/dev-data` でマウントが解除されたことを確認し、OCI コンソールで VM を正常停止します。状態が `STOPPED` になったら、目的に合うコマンドを手元で実行します。OCI コンソールで Resource Manager の Apply や Destroy を実行する場合も、同じ手順で先に VM を停止します。
+`findmnt --mountpoint /srv/dev-data` でマウントが解除されたことを確認し、OCI コンソールで VM を正常停止します。状態が `STOPPED` になったら、目的に合うコマンドをローカルで実行します。OCI コンソールで Resource Manager の Apply や Destroy を実行する場合も、同じ手順で先に VM を停止します。
 
 - **既存 VM を置き換える場合**は、確認済みの `make apply` を実行します。
 - **VM 側を削除しておく場合**は、`make destroy` を実行します。表示された `stack-rde-stateless` のリソース名を確認し、`stack-rde-stateless` と入力すると削除が始まります。共有ボリューム、プロジェクトの登録情報、バックアップは永続側に残ります。
 
 ## 削除した環境を再構築する
 
-`initialize_data_volume` を `false` にして、手元で `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[手元の SSH 設定](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認します。このガイドの構成で作成したプロジェクトでは、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。[Claude Code と Codex](04_development.md#claude-code-と-codex-を使う) は共通イメージに入っているので、保存済みの履歴から再開できます。
+`initialize_data_volume` を `false` にして、ローカルで `make plan` と `make apply` を実行します。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[ローカルの SSH 設定](02_ssh_connection.md#ローカルの-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認します。このガイドの構成で作成したプロジェクトでは、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。[Claude Code と Codex](04_development.md#claude-code-と-codex-を使う) は共通イメージに入っているので、保存済みの履歴から再開できます。
