@@ -120,6 +120,11 @@ resource "oci_core_instance" "dev" {
 
   lifecycle {
     precondition {
+      condition     = length(local.authorized_keys) > 0
+      error_message = "Provide at least one SSH public key."
+    }
+
+    precondition {
       condition     = local.flex_shape ? try(var.instance_ocpus > 0 && var.instance_memory_gbs > 0, false) : var.instance_ocpus == null && var.instance_memory_gbs == null
       error_message = "Set both instance_ocpus and instance_memory_gbs for Flex shapes; omit both for other shapes."
     }

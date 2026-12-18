@@ -23,6 +23,7 @@ module "dev_environment" {
   source_bucket          = var.source_bucket
   ssh_source_cidr        = var.ssh_source_cidr
   ssh_public_key         = var.ssh_public_key
+  ssh_public_keys        = var.ssh_public_keys
   initialize_data_volume = var.initialize_data_volume
   instance_image_id      = var.instance_image_id
   instance_shape         = var.instance_shape

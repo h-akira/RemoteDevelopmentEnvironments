@@ -5,6 +5,11 @@ locals {
     if !strcontains(filename, "__pycache__/") && !endswith(filename, ".DS_Store")
   ])
 
+  authorized_keys = distinct([
+    for key in concat([var.ssh_public_key], var.ssh_public_keys) : trimspace(key)
+    if key != null
+  ])
+
   # Changing anything below replaces the VM. Put everything else in host/ or container/.
   cloud_config = {
     disable_root = true
@@ -14,13 +19,13 @@ locals {
       shell               = "/bin/bash"
       lock_passwd         = true
       sudo                = "ALL=(ALL) NOPASSWD:ALL"
-      ssh_authorized_keys = [trimspace(var.ssh_public_key)]
+      ssh_authorized_keys = local.authorized_keys
     }]
     write_files = concat([
       {
         path        = "/etc/common-dev/authorized_keys"
         permissions = "0644"
-        content     = "${trimspace(var.ssh_public_key)}\n"
+        content     = "${join("\n", local.authorized_keys)}\n"
       },
       {
         path        = "/etc/common-dev/volume.env"

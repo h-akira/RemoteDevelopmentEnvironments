@@ -1,10 +1,10 @@
 # 環境を作る
 
-手元の PC で Makefile を使い、OCI Resource Manager に開発環境を作ります。必要なのは OCI CLI、`make`、Python 3.10 以上と、対象の OCI リソースを作成する権限です。
+ローカルの PC で Makefile を使い、OCI Resource Manager に開発環境を作ります。必要なのは OCI CLI、`make`、Python 3.10 以上と、対象の OCI リソースを作成する権限です。
 
 ## 1. OCI にログインして設定を用意する
 
-手元のターミナルで OCI CLI のセッション認証を行い、ブラウザでログインします。 [OCI CLI のセッション認証](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clitoken.htm)
+ローカルのターミナルで OCI CLI のセッション認証を行い、ブラウザでログインします。 [OCI CLI のセッション認証](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clitoken.htm)
 
 ```sh
 oci session authenticate --profile-name common-dev
@@ -30,14 +30,14 @@ oci iam availability-domain list --region ap-tokyo-1 --query 'data[].name'
 }
 ```
 
-`terraform/env/personal/stateless/terraform.tfvars.json` には VM と SSH の設定を入れます。`ssh_public_key` には `.pub` ファイルの1行を貼り付けます。`ssh_source_cidr` は自宅の公開 IPv4 の `/32`、`instance_image_id` はシェイプに対応する Ubuntu 24.04 の OCI プラットフォームイメージの OCID を指定します。Flex シェイプでは OCPU 数とメモリ量も指定します。新規の空ボリュームを使う初回に限り `initialize_data_volume` を `true` にします。
+`terraform/env/personal/stateless/terraform.tfvars.json` には VM と SSH の設定を入れます。`ssh_public_keys` は1件以上の公開鍵の一覧で、要素ごとに `.pub` ファイルの1行を指定します。従来の単一入力 `ssh_public_key` も有効です。一覧に移行するときは旧項目の鍵も一覧に含めてから旧項目を外します。`ssh_source_cidr` は自宅の公開 IPv4 の `/32`、`instance_image_id` はシェイプに対応する Ubuntu 24.04 の OCI プラットフォームイメージの OCID を指定します。Flex シェイプでは OCPU 数とメモリ量も指定します。新規の空ボリュームを使う初回に限り `initialize_data_volume` を `true` にします。
 
 以下の `instance_image_id` は東京リージョンの `VM.Standard.A1.Flex` で使った Ubuntu 24.04 ARM64 イメージの例です。利用するリージョンとシェイプに対応する Ubuntu 24.04 イメージの OCID に変更できます。
 
 ```json
 {
   "ssh_source_cidr": "203.0.113.42/32",
-  "ssh_public_key": "<OpenSSH形式の公開鍵1行>",
+  "ssh_public_keys": ["<OpenSSH形式の公開鍵1行>"],
   "instance_image_id": "ocid1.image.oc1.ap-tokyo-1.aaaaaaaaerqta5e3mscyrafjgrcufb6mhlblmlufktavpa6l7eh7p25cyevq",
   "instance_shape": "VM.Standard.A1.Flex",
   "instance_ocpus": 1,
@@ -78,4 +78,4 @@ make apply
 
 Plan はローカルの Terraform 構成と入力を Resource Manager に送り、結果をターミナルに表示します。確認した Plan は同じチェックアウトで Apply します。構成や入力を変更した場合は Plan からやり直します。SSH 公開鍵、VM のイメージ、cloud-init の構成を変更した場合は、Plan に表示される VM の置き換えを確認します。`container/` と `host/` の変更は、[VM を入れ替えずに更新](07_update_environment.md)できます。
 
-VM を作り直す場合は、永続側の出力を引き続き使い、VM 側の `make plan` と `make apply` を実行します。Plan に VM やボリューム接続の置き換えがある場合は [VM を削除・置き換えする手順](06_vm_operation.md#vm-を削除置き換えする)に沿って、Apply 前にボリュームをアンマウントして VM を正常停止します。公開 IPv4 が変わった場合は、[手元の SSH 接続先](02_ssh_connection.md#手元の-ssh-設定に追加する)を更新します。
+VM を作り直す場合は、永続側の出力を引き続き使い、VM 側の `make plan` と `make apply` を実行します。Plan に VM やボリューム接続の置き換えがある場合は [VM を削除・置き換えする手順](06_vm_operation.md#vm-を削除置き換えする)に沿って、Apply 前にボリュームをアンマウントして VM を正常停止します。公開 IPv4 が変わった場合は、[ローカルの SSH 接続先](02_ssh_connection.md#ローカルの-ssh-設定に追加する)を更新します。

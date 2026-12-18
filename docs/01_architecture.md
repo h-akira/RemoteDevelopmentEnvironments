@@ -4,7 +4,7 @@ OCI の Ubuntu 24.04 VM 1 台に、プロジェクトごとの開発コンテナ
 
 ```mermaid
 flowchart LR
-  PC["手元の PC"]
+  PC["ローカルの PC"]
   DATA["共有データ用ブロックボリューム"]
   BACKUP["OCI ボリュームバックアップ"]
 
@@ -26,13 +26,13 @@ flowchart LR
 
 ## 接続
 
-VM はパブリックサブネットに置き、公開 IPv4 を割り当てる。インターネットからの受信は、自宅の公開 IPv4 の `/32` からホストの TCP 22 だけを許可する。手元の既存の公開鍵をホストと各開発コンテナに登録する。秘密鍵は手元に置く。
+VM はパブリックサブネットに置き、公開 IPv4 を割り当てる。インターネットからの受信は、自宅の公開 IPv4 の `/32` からホストの TCP 22 だけを許可する。PC やスマホなど、接続する端末の公開鍵の一覧をホストと各開発コンテナに登録する。秘密鍵は各端末に置く。
 
 | 操作 | 接続先 |
 |---|---|
 | プロジェクトを管理する | `ssh oci-dev` でホストに `dev-admin` として入り、`dev-operator` を実行する |
 | プロジェクトを開発する | `ssh sample-project` または VS Code の Remote - SSH で、対象コンテナの `/workspace` を開く |
-| 開発アプリを確認する | VS Code のポート転送で、コンテナ内の 8080 などを手元へ転送する |
+| 開発アプリを確認する | VS Code のポート転送で、コンテナ内の 8080 などをローカルへ転送する |
 
 開発用 SSH は、ホストを `ProxyJump` に指定し、ホストのループバックに割り当てた `22001`〜`22999` のポートから各コンテナの `sshd` に接続する。コンテナごとに Docker の専用ブリッジネットワークを使う。プロジェクト同士の直接通信、コンテナからホストの TCP 22、OCI のインスタンスメタデータ、tailnet への通信を遮断する。
 
@@ -42,7 +42,7 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 
 ```mermaid
 flowchart LR
-  PHONE["スマホ・手元の PC<br/>Tailscale"]
+  PHONE["スマホ・ローカルの PC<br/>Tailscale"]
   subgraph VM["OCI VM"]
     TS["tailscaled<br/>tag:dev-vm"]
     SSH["ホストの SSH :22"]
@@ -125,7 +125,7 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 
 OCI Resource Manager の `stateful` スタックが、コンパートメント、共有データボリューム、バックアップ設定を管理する。`stateless` スタックはネットワーク、VM、データボリュームのアタッチメントを管理する。Terraform の状態は Resource Manager がスタックごとに保持する。 [Terraform 設計](02_terraform-design.md)
 
-VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init でホスト管理ユーザー `dev-admin` を作成し、手元の公開鍵を登録する。同じ初期化処理で、配布元のバケットからホストの処理と開発コンテナの定義を取得し、Docker と systemd の起動処理を用意する。
+VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init でホスト管理ユーザー `dev-admin` を作成し、公開鍵の一覧を登録する。同じ初期化処理で、配布元のバケットからホストの処理と開発コンテナの定義を取得し、Docker と systemd の起動処理を用意する。
 
 ## 配布と更新
 
@@ -133,7 +133,7 @@ VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-in
 
 ```mermaid
 flowchart LR
-  REPO["手元の host/ と container/"] -->|"make apply"| BUCKET["bucket-rde-source"]
+  REPO["ローカルの host/ と container/"] -->|"make apply"| BUCKET["bucket-rde-source"]
   BUCKET -->|"初回起動、dev-operator update"| VM["/opt/common-dev"]
   VM -->|"docker build"| IMAGE["共通イメージ"]
   IMAGE -->|"create、recreate"| C["開発コンテナ"]

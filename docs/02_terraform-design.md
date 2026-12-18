@@ -64,7 +64,7 @@ terraform/
 | `data_volume_id` | `string` | `stateful` の出力。VM に接続する既存のボリューム |
 | `source_namespace`、`source_bucket` | `string` | `stateful` の出力。`host/` と `container/` を登録し、VM が取得するバケット |
 | `ssh_source_cidr` | `string` | `stateless` スタックの変数。自宅の公開 IPv4 の `/32` |
-| `ssh_public_key` | `string` | `stateless` スタックの変数。手元の公開鍵 |
+| `ssh_public_keys` | `list(string)` | `stateless` スタックの変数。PC やスマホの公開鍵を1要素につき1行で指定。1本だけを渡す `ssh_public_key`（`string`）も受け付け、両方を合わせて重複を除いた一覧を使う。合わせて1本以上が必要 |
 | `initialize_data_volume` | `bool` | `stateless` スタックの変数。既定値は `false`。新規の空ボリュームを初期化する場合だけ `true` |
 | `instance_image_id` | `string` | `stateless` スタックの変数。利用するシェイプに対応した Ubuntu 24.04 の OCI プラットフォームイメージ OCID |
 | `instance_shape` | `string` | `stateless` スタックの変数。VM のシェイプ名 |
@@ -72,7 +72,7 @@ terraform/
 
 | 出力 | 型 | 内容 |
 |---|---|---|
-| `public_ipv4` | `string` | 手元の SSH 設定に使う VM の公開 IPv4 |
+| `public_ipv4` | `string` | ローカルの SSH 設定に使う VM の公開 IPv4 |
 
 `stateless` のルートは `public_ipv4` をそのままスタック出力にする。`region` は永続側の `terraform.tfvars.json` で設定し、VM 側にも同じ値を渡す。
 

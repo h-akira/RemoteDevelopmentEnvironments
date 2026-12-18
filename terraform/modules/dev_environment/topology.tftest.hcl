@@ -120,3 +120,64 @@ run "delivers_sources_through_object_storage" {
     error_message = "Only the bootstrap may be embedded in user_data, because changing it replaces the VM."
   }
 }
+
+run "installs_multiple_keys_for_host_and_containers" {
+  command = plan
+
+  variables {
+    ssh_public_key = null
+    ssh_public_keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
+    ]
+  }
+
+  assert {
+    condition = one(local.cloud_config.users).ssh_authorized_keys == tolist([
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
+    ])
+    error_message = "Both public keys must be installed for the host administrator."
+  }
+
+  assert {
+    condition     = one([for item in local.cloud_config.write_files : item.content if item.path == "/etc/common-dev/authorized_keys"]) == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone\n"
+    error_message = "Containers must receive both keys as separate authorized_keys lines."
+  }
+}
+
+run "preserves_the_legacy_key_when_adding_keys" {
+  command = plan
+
+  variables {
+    ssh_public_keys = [
+      "  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test  ",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
+    ]
+  }
+
+  assert {
+    condition     = length(local.authorized_keys) == 2 && local.authorized_keys[0] == var.ssh_public_key
+    error_message = "Keep the legacy key first and omit identical entries after trimming whitespace."
+  }
+}
+
+run "rejects_missing_keys" {
+  command = plan
+
+  variables {
+    ssh_public_key = null
+  }
+
+  expect_failures = [oci_core_instance.dev]
+}
+
+run "rejects_multiple_lines_in_one_key" {
+  command = plan
+
+  variables {
+    ssh_public_keys = ["ssh-ed25519 AAAA first\nssh-ed25519 AAAA second"]
+  }
+
+  expect_failures = [var.ssh_public_keys]
+}
