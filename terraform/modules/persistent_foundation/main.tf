@@ -60,6 +60,10 @@ resource "oci_objectstorage_bucket" "source" {
   namespace      = data.oci_objectstorage_namespace.tenancy.namespace
   name           = "bucket-rde-source"
   access_type    = "NoPublicAccess"
+
+  # Overwriting or deleting an object keeps the earlier version, so a bad upload can be undone.
+  # No rule deletes old versions automatically.
+  versioning = "Enabled"
 }
 
 resource "oci_identity_dynamic_group" "vm" {

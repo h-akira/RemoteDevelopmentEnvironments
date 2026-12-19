@@ -70,6 +70,11 @@ run "lets_only_the_vm_compartment_read_the_private_source_bucket" {
   }
 
   assert {
+    condition     = oci_objectstorage_bucket.source.versioning == "Enabled"
+    error_message = "The source bucket must keep earlier versions of its objects."
+  }
+
+  assert {
     condition     = oci_identity_dynamic_group.vm.compartment_id == var.tenancy_ocid && oci_identity_dynamic_group.vm.matching_rule == "instance.compartment.id = 'ocid1.compartment.oc1..child'"
     error_message = "The dynamic group must contain only instances in the development compartment."
   }
