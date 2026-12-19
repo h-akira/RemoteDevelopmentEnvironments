@@ -1,58 +1,97 @@
 # 04. Ansible 基本設計
 
-Ansible は、OCI 上の開発 VM 内で管理用 SSH と開発コンテナ用の公開鍵、ホスト設定を反映する。初回起動と日常更新で、同じ配布先と同じ playbook を使う。
+Ansible は、OCI 上の開発 VM の中で、管理用 SSH と開発コンテナ用の公開鍵、ホスト設定、共通イメージを反映する。初回起動と日常の更新で、同じ入口と同じ playbook を使う。
 
 ## 構成と責任分界
 
-| 担当 | 管理対象と権限 |
-|---|---|
-| Terraform の `stateful` | 配布用の非公開バケット `bucket-rde-source` と VM の読み取り権限を管理し、バケット名と名前空間を `stateless` に渡す |
-| Terraform の `stateless` | VM、ネットワーク、共有データボリュームの接続を管理する。OCI の `user_data` には配布物の取得先と初回の起動指示を渡す |
-| 配布処理 | playbook、Ansible の設定、必要なファイルをまとめ、最初のアップロードから日常更新まで同じ配布先を管理する。新しい配布物の書き込み権限は配布の担当に限定する |
-| `make apply` | 承認済みの `plan` に VM の新規作成または置き換えがある場合、適用者の OCI 権限で配布物を読み取り確認し、成功後に Resource Manager の apply ジョブを起動する |
-| VM 内の cloud-init | Ubuntu イメージに含まれる cloud-init が初回起動時に `user_data` を読み、VM のインスタンス・プリンシパルで配布物を取得する処理と、VM 内の Ansible を起動する |
-| VM 内の Ansible | 管理用と開発コンテナ用の公開鍵、ホストのファイルと権限、パッケージ、サービスをローカルで反映する |
-
-Resource Manager 用の ZIP には Terraform の構成を収める。新しい配布物は、既存 VM が参照する Terraform 管理下の `host/` と `container/` のオブジェクトと異なる名前で配置する。既存 VM の配布経路は、計画的な切り替えまで従来の管理下に置く。
-
-ホスト上の Ansible 管理対象は playbook で一元管理する。VM の Object Storage 権限は読み取りとし、ホスト設定として実行される配布物の更新は、管理を許可された配布処理に限定する。
-
-## VM 作成・置き換えの起動前確認
-
-`make apply` は、承認済みの `plan` で VM の作成操作を判定する。作成操作には、置き換えで新しい VM を作成する場合も含む。該当するときは、Resource Manager の apply ジョブを送る直前に、VM が取得する名前空間・バケット・オブジェクト名を使って `oci os object head` で存在を確認する。
-
-存在を確認できた場合に限り、その `plan` の適用ジョブを起動する。配布物が見つからない場合や権限・通信の問題で確認できない場合、`make apply` はエラーで終了し、ジョブを送信しない。VM の作成を伴わない Terraform の変更にはこの検査を適用しない。配布物の内容だけを変更する場合は、配布処理と VM 内の反映で完結する。
-
-## 初回と日常の反映
-
 ```mermaid
 flowchart LR
-  Config["Ansible の設定・playbook"] --> Publish["独立した配布処理"]
-  Publish --> Storage["非公開 Object Storage"]
-  Cloud["初回は VM 内の cloud-init"] --> Run["VM 内の反映処理"]
-  SSH["日常は既存の管理用 SSH"] --> Run
-  Storage -->|"VM の権限で取得"| Run
-  Run --> Playbook["同じ playbook を VM 内で実行"]
-  Playbook --> Keys["管理用 SSH と開発コンテナ用の公開鍵"]
-  Playbook --> Host["ホスト設定"]
+  Local["ローカルのファイル<br/>host/ container/ ansible/ authorized_keys"] -->|"make sync"| Bucket["bucket-rde-source<br/>ファイルをそのまま置く"]
+  Cloud["初回: cloud-init"] --> Apply["common-dev-apply"]
+  SSH["日常: 管理用 SSH から sudo"] --> Apply
+  Bucket -->|"VM の権限で全部取得"| Apply
+  Apply --> Playbook["ansible/site.yml"]
+  Playbook --> Keys["管理用と開発コンテナ用の公開鍵"]
+  Playbook --> Host["ホスト設定・共通イメージ"]
 ```
 
-| 場面 | VM 内での処理と完了条件 |
+| 担当 | 管理対象と権限 |
 |---|---|
-| 初回起動 | cloud-init が取得・展開と Ansible の実行を起動する。新規 VM の管理用 SSH は、playbook の鍵配置タスクが成功してから利用できる。環境の準備完了は playbook 全体の終了結果で判定する |
-| 日常更新 | 配布を更新した後、既存の管理用 SSH から VM の反映処理を起動する。VM が配布物を取得・展開し、初回と同じ playbook を実行する。同一の設定を再実行しても、設定とサービスは定義済みの状態を保つ |
-| 初回の失敗 | 取得や鍵配置までの処理に失敗した場合は、VM の起動ログで原因を調べ、修正後に初回セットアップをやり直す。鍵配置より後の失敗は、確立済みの管理用 SSH からも調査できる |
+| バケット `bucket-rde-source` | 配布物の正。`host/`、`container/`、`ansible/`、`authorized_keys` を、ローカルと同じパスのファイルのまま置く。バージョニングを有効にし、前のバージョンを自動で消す設定は入れない。作成と VM の読み取り権限は Terraform の `stateful` が管理する |
+| `make sync` | ローカルのファイルをバケットへ `oci os object sync --delete` で置く。ローカルに無いオブジェクトは削除する（前のバージョンはバケットに残る）。`make apply` は、最初に必ず `make sync` を実行する |
+| Terraform の `stateless` | VM とネットワークを管理する。VM の `user_data` には cloud-init の設定だけを渡す。バケットの中身は管理しない |
+| VM 内の cloud-init | 初回起動のときだけ、下の「cloud-init が置くもの」を置き、`common-dev-apply` を1回実行する |
+| `common-dev-apply` | バケットの全部を取得し、`ansible/site.yml` を実行する |
+| VM 内の Ansible | 公開鍵、ホストのパッケージ・ファイル・サービス、共通イメージ、データボリュームのマウントを反映する。cloud-init が置いたものには触らない |
+
+バケットへの書き込み権限は、VM の root 権限に等しい。VM が取得したファイルを root で実行するためである。
+
+## cloud-init が置くもの
+
+VM の作り直しまで変えられないので、最小限で汎用的な内容に保つ。
+
+| 置くもの | 内容 |
+|---|---|
+| `dev-admin` | 管理用ユーザー。パスワードなしの `sudo` を持つ。公開鍵は持たせない |
+| `/etc/common-dev/source.env` | バケットの名前空間と名前 |
+| `/usr/local/lib/common-dev/fetch.py` | インスタンスプリンシパルでバケットの全オブジェクトを取得する。権限の反映が済むまで、一定の回数まで再試行する |
+| `/usr/local/sbin/common-dev-apply` | 下の3つの処理をする入口 |
+| 初回に1回実行する指示 | `common-dev-apply` を呼ぶ |
+
+公開鍵、ホスト設定、イメージの定義、Ansible のバージョンの更新は、すべてバケットから Ansible が置く。
+
+## 反映の流れ
+
+`common-dev-apply` がするのは、次の3つだけである。排他ロックを取り、別の更新処理が動いている間は実行しない。
+
+1. 共通の venv `/usr/local/lib/common-dev/env` が無いときだけ、作って、固定のバージョンの `ansible-core` と OCI SDK を入れる。
+2. バケットの全部を `/opt/common-dev.new` に取得する。
+3. `ansible-playbook` で `/opt/common-dev.new/ansible/site.yml` をローカル接続で実行する。引数は、共通イメージの `docker build` に渡す。
+
+`site.yml` は、次の順に実行する。
+
+| 順 | 内容 |
+|---|---|
+| 1 | 公開鍵の検証と配置。新規 VM の管理用 SSH は、ここが成功してから使える |
+| 2 | ホストのパッケージと Docker、`dev-operator` の Python パッケージ、メタデータへの通信の遮断 |
+| 3 | 共通イメージのビルド |
+| 4 | `/opt/common-dev` の切り替え、systemd のユニットと `dev-operator` のラッパー、`tailscaled` の有効化 |
+| 5 | データボリュームのマウントとプロジェクトの起動 |
+| 6 | `ansible/requirements.txt` に合わせた `ansible-core` と OCI SDK のバージョン。実行中の `ansible-core` を置き換えうるので、最後に行う |
+
+- イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。
+- 同じ内容で再実行しても、設定とサービスは変わらない。
+- パッケージは、インストール済みのものを更新しない。`docker.io` の更新は稼働中の開発コンテナを再起動し、`tailscale` の更新は tailnet の接続を切るためである。
+- データボリュームの初期化は、Terraform がインスタンスのメタデータで渡す許可に従う。許可は、初回のマウントの前にだけ読む。
+- 初回の失敗が公開鍵の配置より前なら、管理用 SSH が使えない。起動ログ（`/var/log/cloud-init-output.log`）で原因を調べ、バケットを直して VM を作り直す。配置より後の失敗は、管理用 SSH から調べて `sudo common-dev-apply` をやり直す。
+
+## 実行環境
+
+Ansible は、`dev-operator` と共通の venv `/usr/local/lib/common-dev/env` に pip で入れる。Ubuntu 24.04 の `apt` の `ansible-core` は 2.16.3 で古い。venv はホストの Python で作る。Ansible のモジュールは `/usr/bin/python3` で実行し、`apt` モジュールに必要な `python3-apt` を使う。
+
+最初のバージョンは、cloud-init が置く `common-dev-apply` に固定する。以降は、バケットの `ansible/requirements.txt` を正として、Ansible が更新する。
 
 ## 公開鍵の管理
 
-管理用 SSH と開発コンテナ用 SSH の公開鍵一覧は、Ansible の設定を管理元とする。公開鍵は playbook と一緒に配布し、Ansible が `dev-admin` と開発コンテナのそれぞれの配置先に反映する。Terraform が渡す初回起動指示には公開鍵を含めない。OCI の公開鍵欄と独自メタデータによる鍵の受け渡しは使用しない。
+人が用意した `authorized_keys` を、バケットにそのまま置く。Git には入れない。管理用 SSH と全開発コンテナで、同じ一覧を使う。
 
-Ansible は反映前に鍵一覧全体を検証し、未設定・空・無効な一覧では現在の鍵を維持する。管理用の鍵を入れ替える際は新旧の鍵が使える状態を経由し、新鍵での新規接続を確認してから旧鍵を外す。開発コンテナには公開鍵専用ディレクトリを読み取り専用で共有する。
+| 配置先 | 内容 |
+|---|---|
+| `/home/dev-admin/.ssh/authorized_keys`（`0600`） | 管理用 SSH の公開鍵 |
+| `/etc/common-dev/ssh-keys/authorized_keys`（`0644`） | 開発コンテナが読む公開鍵。ディレクトリは `0755` |
+
+- 配置の前に、`ssh-keygen -l -f` でファイルを検証する。無い・空・不正なときは、そこで止まり、今の鍵を保つ。
+- 開発コンテナは、ディレクトリ `/etc/common-dev/ssh-keys/` を、`/run/dev-ssh/keys/` に読み取り専用でマウントする。Ansible はファイルを新しいファイルに置き換える。ファイル単体のマウントは、置き換える前のファイルを見続けるので使わない。ディレクトリなら、稼働中のコンテナにも新しい内容が届く。マウントの数は変わらない。
+- コンテナの `sshd` は、起動の指定 `AuthorizedKeysFile` で `/run/dev-ssh/keys/authorized_keys` だけを読む。`~/.ssh/authorized_keys` は読まない。この指定はイメージのエントリポイントにあり、コンテナを起動し直しても変わらない。コンテナの `~/.ssh` は、各コンテナ専用でマウントしない。
+- 公開鍵は全コンテナ共通で、コンテナ単位で足す手段は無い。
+- 鍵を入れ替えるときは、新旧の鍵を一緒に置き、新しい鍵で入れることを確かめてから、古い鍵を外す。
 
 ## 参考資料
 
-- [OCI CLI のオブジェクト読み取り確認](https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/os/object/head.html)（2026-12-14 確認）
+- [OCI CLI の `oci os object sync`](https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/os/object/sync.html)（`--delete`、`--src-dir` を OCI CLI 3.97.1 のヘルプで確認、2026-12-19）
+- [OCI の `oci_objectstorage_bucket` の `versioning`](https://github.com/oracle/terraform-provider-oci/blob/v9.15.0/website/docs/r/objectstorage_bucket.html.markdown)（プロバイダー 9.15.0、2026-12-19 確認）
 - [OCI Object Storage のポリシー](https://docs.oracle.com/en-us/iaas/Content/Identity/Reference/objectstoragepolicyreference.htm)（2026-12-14 確認）
 - [cloud-init の初回処理](https://docs.cloud-init.io/en/latest/reference/modules.html#runcmd)（2026-12-14 確認）
 - [Ansible のローカル実行](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/local_connection.html)（2026-12-14 確認）
+- [Ubuntu noble の `ansible-core`](https://packages.ubuntu.com/noble/ansible-core)（2026-12-17 確認）
 - [Docker のバインドマウント](https://docs.docker.com/engine/storage/bind-mounts/)

@@ -26,7 +26,7 @@ flowchart LR
 
 ## 接続
 
-VM はパブリックサブネットに置き、公開 IPv4 を割り当てる。インターネットからの受信は、自宅の公開 IPv4 の `/32` からホストの TCP 22 だけを許可する。PC やスマホなど、接続する端末の公開鍵の一覧をホストと各開発コンテナに登録する。秘密鍵は各端末に置く。
+VM はパブリックサブネットに置き、公開 IPv4 を割り当てる。インターネットからの受信は、自宅の公開 IPv4 の `/32` からホストの TCP 22 だけを許可する。PC やスマホなど、接続する端末の公開鍵の一覧（`authorized_keys`）を、ホストと全開発コンテナで共通に使う。秘密鍵は各端末に置く。
 
 | 操作 | 接続先 |
 |---|---|
@@ -87,7 +87,7 @@ flowchart LR
 | `dev-operator start --all` | `autostart: true` のプロジェクトを起動する |
 | `dev-operator stop --all` | 手動起動したものを含め、すべての開発コンテナを停止する |
 | `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
-| `dev-operator update` | 配布元から取得し、共通イメージとホストの処理を更新する。稼働中のコンテナはそのまま動く |
+| `dev-operator update` | バケットから取得し、Ansible で共通イメージとホストの設定を更新する。稼働中のコンテナはそのまま動く |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
 | `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データ、開発ツールの状態、バックアップは保持する |
 
@@ -95,7 +95,7 @@ flowchart LR
 
 YAML の直接編集で新規登録と `autostart` の変更ができる。新規登録で省略された ID と SSH ポートは初回起動時に割り当て、YAML に保存する。起動時は YAML を検証し、プロジェクト名、ID、SSH ポートの重複や不正な値があれば、プロジェクトを起動する前にエラーを出す。コマンドによる YAML の書き込みは、検証済みのファイルとの置き換えで行う。削除済みのレコードは起動対象から外す。
 
-開発ユーザーはコンテナ内の非 root ユーザー `developer` とする。`developer` はパスワードなしの `sudo` でコンテナ内の root としてパッケージを導入できる。導入した OS パッケージはコンテナの書き込み層に保存する。開発データとプロジェクト別の SSH ホスト鍵を分けて格納し、必要な SSH 設定と対象の作業ディレクトリを各コンテナにマウントする。ホストのカーネルは共有する。
+開発ユーザーはコンテナ内の非 root ユーザー `developer` とする。`developer` はパスワードなしの `sudo` でコンテナ内の root としてパッケージを導入できる。導入した OS パッケージはコンテナの書き込み層に保存する。開発データとプロジェクト別の SSH ホスト鍵を分けて格納し、必要な SSH 設定と対象の作業ディレクトリを各コンテナにマウントする。公開鍵は、フォルダ `/etc/common-dev/ssh-keys/` を `/run/dev-ssh/keys/` に読み取り専用でマウントして渡す。ホストのカーネルは共有する。
 
 ## データと復旧
 
@@ -125,23 +125,24 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 
 OCI Resource Manager の `stateful` スタックが、コンパートメント、共有データボリューム、バックアップ設定を管理する。`stateless` スタックはネットワーク、VM、データボリュームのアタッチメントを管理する。Terraform の状態は Resource Manager がスタックごとに保持する。 [Terraform 設計](02_terraform-design.md)
 
-VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init でホスト管理ユーザー `dev-admin` を作成し、公開鍵の一覧を登録する。同じ初期化処理で、配布元のバケットからホストの処理と開発コンテナの定義を取得し、Docker と systemd の起動処理を用意する。
+VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-init がホスト管理ユーザー `dev-admin`（公開鍵なし）と、バケットから取得して Ansible を実行する最小限の処理だけを置く。公開鍵、Docker、`dev-operator`、共通イメージなど、それ以外はすべて Ansible が反映する。
 
 ## 配布と更新
 
-`host/` と `container/` は Object Storage の非公開バケットを経由して VM に届ける。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
+VM に置くファイルは、Object Storage の非公開バケット `bucket-rde-source` を経由して届ける。バケットには、ローカルの `host/`、`container/`、`ansible/` と、人が用意した公開鍵の一覧 `authorized_keys` を、ファイルのまま置く。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
 
 ```mermaid
 flowchart LR
-  REPO["ローカルの host/ と container/"] -->|"make apply"| BUCKET["bucket-rde-source"]
-  BUCKET -->|"初回起動、dev-operator update"| VM["/opt/common-dev"]
+  REPO["ローカルのファイル"] -->|"make sync"| BUCKET["bucket-rde-source"]
+  BUCKET -->|"初回起動、dev-operator update"| APPLY["common-dev-apply"]
+  APPLY -->|"ansible-playbook"| VM["/opt/common-dev"]
   VM -->|"docker build"| IMAGE["共通イメージ"]
   IMAGE -->|"create、recreate"| C["開発コンテナ"]
 ```
 
 | 置き場所 | 内容 | 変更の反映 |
 |---|---|---|
-| `terraform/modules/dev_environment/bootstrap/` | バケットから取得して `host/install.sh` を呼ぶ処理。`user_data` に入る | VM の置き換え |
-| `host/`、`container/` | 上記以外のすべて | `dev-operator update` |
+| `terraform/modules/dev_environment/bootstrap/` | cloud-init が置く `fetch.py` と `common-dev-apply`。`user_data` に入る | VM の置き換え |
+| `host/`、`container/`、`ansible/`、`authorized_keys` | 上記以外のすべて | `make sync` の後、`dev-operator update` |
 
-初回起動と更新は同じ `host/install.sh` を使う。イメージのビルドに成功してから `/opt/common-dev` を切り替えるため、失敗時はそれまでの状態が残る。VM は取得したスクリプトを root で実行するので、バケットへの書き込み権限は VM の root 権限に相当する。 [更新手順](../usage/07_update_environment.md)
+`make apply` は、最初に必ず `make sync` を実行する。新しい VM が初回起動のときに、バケットの内容を取得できるようにするためである。仕組みの詳細は [Ansible 設計](04_ansible-design.md) にある。 [更新手順](../usage/07_update_environment.md)
