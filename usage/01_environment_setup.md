@@ -30,14 +30,13 @@ oci iam availability-domain list --region ap-tokyo-1 --query 'data[].name'
 }
 ```
 
-`terraform/env/personal/stateless/terraform.tfvars.json` には VM と SSH の設定を入れます。`ssh_public_keys` は1件以上の公開鍵の一覧で、要素ごとに `.pub` ファイルの1行を指定します。従来の単一入力 `ssh_public_key` も有効です。一覧に移行するときは旧項目の鍵も一覧に含めてから旧項目を外します。`ssh_source_cidr` は自宅の公開 IPv4 の `/32`、`instance_image_id` はシェイプに対応する Ubuntu 24.04 の OCI プラットフォームイメージの OCID を指定します。Flex シェイプでは OCPU 数とメモリ量も指定します。新規の空ボリュームを使う初回に限り `initialize_data_volume` を `true` にします。
+`terraform/env/personal/stateless/terraform.tfvars.json` には VM の設定を入れます。公開鍵はここには書きません（下の `authorized_keys`）。以前の `ssh_public_key` や `ssh_public_keys` が残っている場合は削除します。`ssh_source_cidr` は自宅の公開 IPv4 の `/32`、`instance_image_id` はシェイプに対応する Ubuntu 24.04 の OCI プラットフォームイメージの OCID を指定します。Flex シェイプでは OCPU 数とメモリ量も指定します。新規の空ボリュームを使う初回に限り `initialize_data_volume` を `true` にします。
 
 以下の `instance_image_id` は東京リージョンの `VM.Standard.A1.Flex` で使った Ubuntu 24.04 ARM64 イメージの例です。利用するリージョンとシェイプに対応する Ubuntu 24.04 イメージの OCID に変更できます。
 
 ```json
 {
   "ssh_source_cidr": "203.0.113.42/32",
-  "ssh_public_keys": ["<OpenSSH形式の公開鍵1行>"],
   "instance_image_id": "ocid1.image.oc1.ap-tokyo-1.aaaaaaaaerqta5e3mscyrafjgrcufb6mhlblmlufktavpa6l7eh7p25cyevq",
   "instance_shape": "VM.Standard.A1.Flex",
   "instance_ocpus": 1,
@@ -48,6 +47,8 @@ oci iam availability-domain list --region ap-tokyo-1 --query 'data[].name'
 
 VM 側が使うリージョンと共有ボリューム情報は、永続側から Makefile の処理で受け渡します。
 
+リポジトリ直下には、接続する端末の公開鍵の一覧 `authorized_keys` を作ります。1行に1つの OpenSSH 形式の公開鍵（`.pub` ファイルの1行）を書きます。このファイルは Git に入れません（`.gitignore` 済み）。ホストの `dev-admin` と全開発コンテナが、同じ一覧を使います。鍵の追加と削除は、[スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)のとおり、ファイルを直して反映します。
+
 ## 2. 永続データの基盤を作る
 
 リポジトリ直下で Plan を実行します。
@@ -56,7 +57,7 @@ VM 側が使うリージョンと共有ボリューム情報は、永続側か�
 make stateful-plan
 ```
 
-子コンパートメント、共有ボリューム 1 個、バックアップ設定、配布用のバケット、VM の読み取り権限（動的グループとポリシー）が作られる計画であることを確認し、適用します。
+子コンパートメント、共有ボリューム 1 個、バックアップ設定、配布用のバケット（バージョニング有効）、VM の読み取り権限（動的グループとポリシー）が作られる計画であることを確認し、適用します。
 
 ```sh
 make stateful-apply
@@ -74,8 +75,10 @@ VM が 1 台であること、SSH の許可元が自宅の `/32` であること
 make apply
 ```
 
+`make apply` は、最初に `make sync` を実行し、`host/`・`container/`・`ansible/`・`authorized_keys` を配布用のバケットに置きます。新しい VM は、初回起動のときにこのバケットの内容を取得して設定します。
+
 表示された `public_ipv4` を使って [初回の SSH 接続](02_ssh_connection.md)へ進みます。接続先をもう一度表示するには `make outputs` を実行します。ホストで初回設定が完了したら、次の Plan を実行する前に `initialize_data_volume` を `false` に戻します。
 
-Plan はローカルの Terraform 構成と入力を Resource Manager に送り、結果をターミナルに表示します。確認した Plan は同じチェックアウトで Apply します。構成や入力を変更した場合は Plan からやり直します。SSH 公開鍵、VM のイメージ、cloud-init の構成を変更した場合は、Plan に表示される VM の置き換えを確認します。`container/` と `host/` の変更は、[VM を入れ替えずに更新](07_update_environment.md)できます。
+Plan はローカルの Terraform 構成と入力を Resource Manager に送り、結果をターミナルに表示します。確認した Plan は同じチェックアウトで Apply します。構成や入力を変更した場合は Plan からやり直します。VM のイメージや cloud-init の構成を変更した場合は、Plan に表示される VM の置き換えを確認します。公開鍵、`container/`、`host/`、`ansible/` の変更は、[VM を入れ替えずに更新](07_update_environment.md)できます。
 
 VM を作り直す場合は、永続側の出力を引き続き使い、VM 側の `make plan` と `make apply` を実行します。Plan に VM やボリューム接続の置き換えがある場合は [VM を削除・置き換えする手順](06_vm_operation.md#vm-を削除置き換えする)に沿って、Apply 前にボリュームをアンマウントして VM を正常停止します。公開 IPv4 が変わった場合は、[ローカルの SSH 接続先](02_ssh_connection.md#ローカルの-ssh-設定に追加する)を更新します。

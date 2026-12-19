@@ -64,18 +64,14 @@ sudo tailscale serve status
 1. Google Play から **Tailscale** を入れ、同じアカウントでログインします。管理画面の「Machines」に、スマホと `oci-dev` が表示されます。
 2. Google Play から **Termius** を入れます。無料の Starter プランで、SSH と SFTP を使えます。
 3. Termius の「Keychain」で、新しい SSH 鍵を Ed25519 で作ります。作った鍵の公開鍵をコピーし、ローカルの PC などに送ります。 [Termius の鍵](https://docs.termius.com/keychain/ssh-keys-and-certificates)
-4. PC 側の `terraform/env/personal/stateless/terraform.tfvars.json` を開き、`ssh_public_keys` に PC とスマホの公開鍵をそれぞれ1要素として入れます。従来の `ssh_public_key` がある場合、その値を一覧に含めてから旧項目を外します。公開鍵の各行をコピーし、秘密鍵は Termius に保管します。
+4. PC 側のリポジトリ直下の `authorized_keys` を開き、PC とスマホの公開鍵を、1行に1つずつ書きます。公開鍵の各行をコピーし、秘密鍵は Termius に保管します。
 
-```json
-{
-  "ssh_public_keys": [
-    "<PC の OpenSSH 公開鍵1行>",
-    "<スマホの OpenSSH 公開鍵1行>"
-  ]
-}
+```text
+<PC の OpenSSH 公開鍵1行>
+<スマホの OpenSSH 公開鍵1行>
 ```
 
-これは公開鍵の設定だけを抜き出した例です。VM の初期設定で、一覧はホストの `dev-admin` と全開発コンテナの認証に使われます。VM を作り直しても同じ一覧が使われます。既存 VM に対しては `make plan` で置き換えの有無を確認し、置き換える場合は [VM の操作手順](06_vm_operation.md#vm-を削除置き換えする)に従ってください。
+5. ローカルで `make sync` を実行してバケットに置き、ホストに入って `dev-operator update` を実行します。ホストの `dev-admin` と全開発コンテナが、同じ一覧を使うようになります。VM は作り直しません。稼働中の開発コンテナにも、再起動せずに届きます。鍵が空・不正・無いときは、更新が失敗し、今の鍵が残ります。VM を作り直しても、バケットの同じ一覧が使われます。
 
 > **重大な注意：公開鍵は、ホストと全開発コンテナで共通です。コンテナごとに鍵を足す手段はありません。**
 >
@@ -83,7 +79,7 @@ sudo tailscale serve status
 > - 鍵を失くしたり、漏らしたりしたときの影響は、全プロジェクトに及びます。下のとおり、すぐに一覧から外してください。
 > - コンテナの中の `~/.ssh/authorized_keys` に鍵を足しても、`sshd` は読まないので、入れるようになりません。AI がコンテナの中から、自分で入れる鍵を増やすこともできません。
 
-スマホを失くしたら、Tailscale の管理画面の「Machines」でスマホを削除し、Terraform の一覧からスマホの公開鍵を外します。稼働中の VM でも `dev-admin` の `~/.ssh/authorized_keys` と `/etc/common-dev/authorized_keys` の両方から該当行を除いてください。後者はコンテナが参照しているため、管理者はファイルの内容を同じファイルに書き直し、稼働中のコンテナにも反映されたことを確認します。
+スマホを失くしたら、Tailscale の管理画面の「Machines」でスマホを削除し、`authorized_keys` からスマホの公開鍵の行を消します。そのあと `make sync` と、ホストでの `dev-operator update` で反映します。反映するまで、その鍵は使えるので、先に Tailscale でスマホを外します。
 
 ## 3. 接続する
 

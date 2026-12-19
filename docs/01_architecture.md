@@ -64,7 +64,7 @@ flowchart LR
 - `dev-operator` は、tailnet に参加済みのときだけ、プロジェクトを起動するたびにその SSH ポートを `tailscale serve --tcp` で tailnet の中に公開し、削除するときに公開をやめる。公開できなくてもプロジェクトは起動し、警告だけを出す。
 - 開発コンテナから tailnet（`100.64.0.0/10`）への通信は、ホストの `raw` テーブルの PREROUTING で捨てる。tailscaled は起動のたびに FORWARD の先頭へ自分の許可ルールを入れるため、経路を決める前の段階で止める。
 - 許可は Tailscale の管理画面のポリシーで絞る。自分の端末から `tag:dev-vm` の TCP 22 と `22001`〜`22999` だけを許可し、`tag:dev-vm` からはどこへも許可しない。
-- 自宅の `/32` からの TCP 22 の許可は、tailnet での接続が安定するまで非常口として残す。
+- 自宅の `/32` からの TCP 22 の許可は、閉じずに恒久的に残す。自宅からは常に SSH で入り、Tailscale は外出先からの例外的な接続にだけ使う（[ADR 008](adr/008_keep-home-ssh-and-use-tailscale-outside.md)）。
 
 ## プロジェクト管理
 

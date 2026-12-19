@@ -32,20 +32,20 @@ flowchart LR
 
 | 主体・構成要素 | 責任と権限 |
 |---|---|
-| Forgejo | リポジトリと PR を管理し、アカウント・リポジトリ権限・ブランチ保護を適用する。アカウントの公開登録は閉じる |
-| 人 | 個別アカウントで閲覧・レビュー・マージを行う |
-| プロジェクトの bot | 担当する非公開リポジトリに限り、作業ブランチへの push と PR の作成を行う |
+| Forgejo | リポジトリと PR を管理し、アカウントとリポジトリ権限を適用する。アカウントの公開登録は閉じる |
+| 人 | 個別アカウントで閲覧・レビュー・マージを行う。守りたい成果は、人が GitHub へ反映する |
+| プロジェクトの bot | 担当する非公開リポジトリに限り、ブランチの push と PR の作成を行う。AI の作業を残すか消すかは AI の責務とする |
 | プロジェクト専用中継 | 担当リポジトリ向けの Git と PR API に認証情報を付ける。トークンの保持範囲は中継に限定する |
 | VM と Docker | 開発コンテナのネットワークをプロジェクト単位で分離し、閲覧用入口とコンテナ用入口を管理する |
 
-既定ブランチは直接 push と強制 push を禁止し、マージ権限を人に限定する。保護ルールは、プッシュ許可リストとマージ許可リストを人だけにし、管理者にも適用する。bot は担当リポジトリだけに書き込み権限を持つ協力者とし、トークンのスコープは `write:repository` に絞る。中継の認証情報は、プロジェクトと必要な操作の範囲に絞る。
+Forgejo は非公開で、AI が自由に触れる Git として使う。ブランチ保護は設けない（[ADR 007](adr/007_no-branch-protection-in-forgejo.md)）。bot は担当リポジトリだけに書き込み権限を持つ協力者とし、トークンのスコープは `write:repository` に絞る。中継の認証情報は、プロジェクトと必要な操作の範囲に絞る。
 
-保護ルールは、Forgejo が各リポジトリに置く git フックで実行される。次の2つが崩れると、ルールが効かない、または push がすべて失敗する。
+Forgejo は、各リポジトリに置く git フックで push を処理する。次の2つが崩れると、フックが動かない、または push がすべて失敗する。
 
 | 前提 | 崩れたときの動作 |
 |---|---|
-| データ領域を、実行可能（`noexec` でない）にマウントする | フックが実行されず、エラーなしで保護が無効になる |
-| `LOCAL_ROOT_URL` を、Forgejo コンテナの中から届く URL（例: `http://127.0.0.1:3000/`）にする。利用者に見せる `ROOT_URL` とは別に設定する | フックが Forgejo の内部 API に届かず、保護の有無にかかわらず push が拒否される |
+| データ領域を、実行可能（`noexec` でない）にマウントする | フックが実行されない |
+| `LOCAL_ROOT_URL` を、Forgejo コンテナの中から届く URL（例: `http://127.0.0.1:3000/`）にする。利用者に見せる `ROOT_URL` とは別に設定する | フックが Forgejo の内部 API に届かず、push が拒否される |
 
 ## データの保存と復元
 
@@ -58,5 +58,4 @@ flowchart LR
 - [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)（2026-12-14 確認）
 - [Docker のブリッジネットワーク](https://docs.docker.com/engine/network/drivers/bridge/)
 - [Forgejo のトークンの権限](https://forgejo.org/docs/latest/user/authentication/token-scope/)
-- [Forgejo のブランチ保護](https://forgejo.org/docs/latest/user/repository/protection/)
 - [Forgejo のバックアップと復元](https://forgejo.org/docs/latest/admin/setup/backup/)

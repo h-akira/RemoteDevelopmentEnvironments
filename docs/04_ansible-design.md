@@ -45,8 +45,8 @@ VM の作り直しまで変えられないので、最小限で汎用的な内�
 `common-dev-apply` がするのは、次の3つだけである。排他ロックを取り、別の更新処理が動いている間は実行しない。
 
 1. 共通の venv `/usr/local/lib/common-dev/env` が無いときだけ、作って、固定のバージョンの `ansible-core` と OCI SDK を入れる。
-2. バケットの全部を `/opt/common-dev.new` に取得する。
-3. `ansible-playbook` で `/opt/common-dev.new/ansible/site.yml` をローカル接続で実行する。引数は、共通イメージの `docker build` に渡す。
+2. バケットの全部を `/opt/common-dev-staging` に取得する。
+3. `ansible-playbook` で `/opt/common-dev-staging/ansible/site.yml` をローカル接続で実行する。引数は、共通イメージの `docker build` に渡す。
 
 `site.yml` は、次の順に実行する。
 
@@ -59,7 +59,7 @@ VM の作り直しまで変えられないので、最小限で汎用的な内�
 | 5 | データボリュームのマウントとプロジェクトの起動 |
 | 6 | `ansible/requirements.txt` に合わせた `ansible-core` と OCI SDK のバージョン。実行中の `ansible-core` を置き換えうるので、最後に行う |
 
-- イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。切り替えは、`/opt/common-dev.new` の内容を別の名前にコピーしてから、名前を入れ替えて行う。`/opt/common-dev.new` は実行中の playbook の置き場なので、移動も削除もしない。次の `common-dev-apply` が、取得の前に消す。
+- イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。切り替えは、`/opt/common-dev-staging` の内容を別の名前にコピーしてから、名前を入れ替えて行う。`/opt/common-dev-staging` は実行中の playbook の置き場なので、移動も削除もしない。次の `common-dev-apply` が、取得の前に消す。
 - 共通イメージが変わったかどうかは、イメージの ID ではなく、レイヤーの一覧で判定する。イメージの ID は、すべてのレイヤーがキャッシュされていても、ビルドのたびに変わりうる。
 - 同じ内容で再実行しても、設定とサービスは変わらない。
 - パッケージは、インストール済みのものを更新しない。`docker.io` の更新は稼働中の開発コンテナを再起動し、`tailscale` の更新は tailnet の接続を切るためである。

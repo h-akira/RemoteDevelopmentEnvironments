@@ -1,19 +1,20 @@
 # VM を入れ替えずに更新する
 
-開発コンテナのツールや設定、ホストの管理コマンドは、VM を動かしたまま更新できます。
+開発コンテナのツールや設定、ホストの設定、公開鍵は、VM を動かしたまま更新できます。ローカルのファイルをバケットに置き（`make sync`）、VM がバケットから取得して Ansible で反映します。
 
 | 変えたいもの | 編集する場所 | 反映方法 |
 |---|---|---|
 | 開発コンテナのツール、zsh・vim・tmux の設定 | `container/` | このページの手順 |
-| `dev-operator` などホストの処理 | `host/` | このページの手順 1〜3 |
+| `dev-operator` などホストの処理、ホストの設定の Ansible | `host/`、`ansible/` | このページの手順 1〜3 |
+| SSH 公開鍵の追加と削除 | `authorized_keys` | [スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)（手順 2・3 だけ） |
 | Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |
-| VM の形状、OS イメージ、SSH 公開鍵、`bootstrap/` | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |
+| VM の形状、OS イメージ、cloud-init（`bootstrap/`） | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |
 
 ## 更新の手順
 
 ### 1. ローカルで編集して確認する
 
-`container/` や `host/` を編集し、リポジトリ直下でイメージを作れることを確認します。
+`container/`、`host/`、`ansible/` を編集し、リポジトリ直下でイメージを作れることを確認します。
 
 ```sh
 docker build -t rde-workspace:preview container
@@ -24,16 +25,10 @@ docker build -t rde-workspace:preview container
 ローカルで実行します。
 
 ```sh
-make plan
+make sync
 ```
 
-変更が `oci_objectstorage_object` だけであることを確認します。**`oci_core_instance` の置き換えが表示された場合は、適用せずに原因を確認してください。** 問題がなければ適用します。
-
-```sh
-make apply
-```
-
-この時点では、配布元のファイルが変わるだけです。VM と開発コンテナには影響しません。
+`host/`、`container/`、`ansible/`、`authorized_keys` を、バケット `bucket-rde-source` に置きます。ローカルに無くなったファイルは、バケットからも消えます（前のバージョンはバケットに残ります）。この時点では、バケットのファイルが変わるだけです。VM と開発コンテナには影響しません。
 
 ### 3. ホストを更新する
 
@@ -43,7 +38,7 @@ make apply
 dev-operator update
 ```
 
-配布元から取得し、共通イメージを作り直します。動いている開発コンテナは、そのまま使えます。ビルドに失敗した場合は、それまでのファイルとイメージが残ります。原因を直し、手順 2 からやり直します。
+バケットのファイルをすべて取得し、Ansible で公開鍵、ホストの設定、共通イメージを反映します。同じ内容で実行し直しても、何も変わりません。動いている開発コンテナは、そのまま使えます。ビルドに失敗した場合は、それまでのファイルとイメージが残ります。原因を直し、手順 2 からやり直します。
 
 ### 4. プロジェクトに反映する
 
@@ -57,7 +52,7 @@ dev-operator recreate sample-project
 
 ## ツールを最新バージョンにする
 
-通常の更新では、変わっていない部分のビルド結果を再利用します。Claude Code や Codex などを新しいバージョンで入れ直すには、ホストで次を実行します。ローカルでの編集と `make apply` は不要です。
+通常の更新では、変わっていない部分のビルド結果を再利用します。Claude Code や Codex などを新しいバージョンで入れ直すには、ホストで次を実行します。ローカルでの編集と `make sync` は不要です。
 
 ```sh
 dev-operator update --no-cache
@@ -67,12 +62,12 @@ dev-operator update --no-cache
 
 ## 元に戻す
 
-`container/` や `host/` を Git で前の内容に戻し、同じ手順で更新します。
+`container/`、`host/`、`ansible/` を Git で前の内容に戻し、同じ手順で更新します。
 
 ## うまくいかないとき
 
 | 状況 | 対応 |
 |---|---|
-| `dev-operator` がない（初回設定が途中で失敗した） | ホストで `sudo bash /usr/local/lib/common-dev/update.sh` を実行する。途中まで済んだ処理があっても再実行できる |
+| `dev-operator` がない（初回設定が途中で失敗した） | ホストで `sudo common-dev-apply` を実行する。途中まで済んだ処理があっても再実行できる。原因は `/var/log/cloud-init-output.log` で調べる |
 | `Waiting for access to the source bucket` が続く | VM の読み取り権限が有効になるのを待っている。環境を作った直後は時間がかかることがある |
 | ディスクの空きが足りない | `df -h /` と `sudo docker system df` で確認する。古いイメージは、それを使うコンテナを `recreate` した後、次の更新で削除される |
