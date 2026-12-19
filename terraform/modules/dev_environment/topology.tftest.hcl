@@ -9,7 +9,6 @@ variables {
   source_namespace    = "namespace"
   source_bucket       = "bucket-rde-source"
   ssh_source_cidr     = "203.0.113.42/32"
-  ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test"
   instance_image_id   = "ocid1.image.oc1.iad.ubuntu"
   instance_shape      = "VM.Standard.A1.Flex"
   instance_ocpus      = 1
@@ -51,7 +50,7 @@ run "allows_only_host_ssh_from_home_ipv4" {
   }
 }
 
-run "attaches_shared_volume_and_installs_ssh_key" {
+run "attaches_shared_volume_and_creates_admin_without_keys" {
   command = plan
 
   override_resource {
@@ -66,8 +65,8 @@ run "attaches_shared_volume_and_installs_ssh_key" {
   }
 
   assert {
-    condition     = one(local.cloud_config.users).name == "dev-admin" && one(one(local.cloud_config.users).ssh_authorized_keys) == var.ssh_public_key && length(oci_core_instance.dev.metadata.user_data) <= 16384
-    error_message = "The selected public key must be installed for dev-admin within the OCI metadata limit."
+    condition     = one(local.cloud_config.users).name == "dev-admin" && !contains(keys(one(local.cloud_config.users)), "ssh_authorized_keys") && length(oci_core_instance.dev.metadata.user_data) <= 16384
+    error_message = "dev-admin must be created without keys (Ansible installs them), within the OCI metadata limit."
   }
 }
 
@@ -99,85 +98,30 @@ run "rejects_open_ssh_cidr" {
   expect_failures = [var.ssh_source_cidr]
 }
 
-run "delivers_sources_through_object_storage" {
+run "embeds_only_the_bootstrap_in_user_data" {
   command = plan
 
   assert {
-    condition = alltrue([
-      for name in ["host/install.sh", "host/dev_operator/__main__.py", "container/Dockerfile", "container/.dockerignore", "container/dotfiles/zsh/dot.zshrc"] :
-      oci_objectstorage_object.source[name].content == file("../../../${name}") && oci_objectstorage_object.source[name].bucket == "bucket-rde-source"
-    ])
-    error_message = "Every host and container file must be uploaded under its repository path."
-  }
-
-  assert {
-    condition     = !anytrue([for name in keys(oci_objectstorage_object.source) : strcontains(name, "__pycache__")])
-    error_message = "Generated files must not be uploaded."
-  }
-
-  assert {
-    condition     = toset([for item in local.cloud_config.write_files : item.path]) == toset(["/etc/common-dev/authorized_keys", "/etc/common-dev/volume.env", "/etc/common-dev/source.env", "/usr/local/lib/common-dev/fetch.py", "/usr/local/lib/common-dev/update.sh"])
+    condition     = toset([for item in local.cloud_config.write_files : item.path]) == toset(["/etc/common-dev/source.env", "/usr/local/lib/common-dev/fetch.py", "/usr/local/sbin/common-dev-apply"])
     error_message = "Only the bootstrap may be embedded in user_data, because changing it replaces the VM."
   }
-}
 
-run "installs_multiple_keys_for_host_and_containers" {
-  command = plan
-
-  variables {
-    ssh_public_key = null
-    ssh_public_keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc",
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
-    ]
+  assert {
+    condition     = one([for item in local.cloud_config.write_files : item.content if item.path == "/etc/common-dev/source.env"]) == "SOURCE_NAMESPACE=namespace\nSOURCE_BUCKET=bucket-rde-source\n"
+    error_message = "The bucket location must be written to source.env."
   }
 
   assert {
-    condition = one(local.cloud_config.users).ssh_authorized_keys == tolist([
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc",
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
-    ])
-    error_message = "Both public keys must be installed for the host administrator."
+    condition     = local.cloud_config.runcmd == [["/usr/local/sbin/common-dev-apply"]]
+    error_message = "cloud-init must run common-dev-apply once, at the first boot."
   }
+}
+
+run "keeps_sources_out_of_terraform" {
+  command = plan
 
   assert {
-    condition     = one([for item in local.cloud_config.write_files : item.content if item.path == "/etc/common-dev/authorized_keys"]) == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone\n"
-    error_message = "Containers must receive both keys as separate authorized_keys lines."
+    condition     = !strcontains(jsonencode(local.cloud_config), "ssh-ed25519")
+    error_message = "Public keys must not be part of user_data."
   }
-}
-
-run "preserves_the_legacy_key_when_adding_keys" {
-  command = plan
-
-  variables {
-    ssh_public_keys = [
-      "  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test  ",
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f phone",
-    ]
-  }
-
-  assert {
-    condition     = length(local.authorized_keys) == 2 && local.authorized_keys[0] == var.ssh_public_key
-    error_message = "Keep the legacy key first and omit identical entries after trimming whitespace."
-  }
-}
-
-run "rejects_missing_keys" {
-  command = plan
-
-  variables {
-    ssh_public_key = null
-  }
-
-  expect_failures = [oci_core_instance.dev]
-}
-
-run "rejects_multiple_lines_in_one_key" {
-  command = plan
-
-  variables {
-    ssh_public_keys = ["ssh-ed25519 AAAA first\nssh-ed25519 AAAA second"]
-  }
-
-  expect_failures = [var.ssh_public_keys]
 }

@@ -1,0 +1,74 @@
+---
+- name: Compare the installed files with the bucket
+  ansible.builtin.command:
+    argv: [diff, --recursive, --brief, --no-dereference, "{{ staging }}", "{{ install_dir }}"]
+  register: source_diff
+  changed_when: false
+  failed_when: false
+
+# Copy, then two renames, so a reader never sees a half-copied directory. The staging directory
+# (/opt/common-dev-staging) stays, because the running playbook is read from it; the next
+# common-dev-apply removes it. The temporary name must differ from it.
+- name: Switch the installed files
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      rm -rf -- "$INSTALL.tmp" "$INSTALL.old"
+      cp -a -- "$STAGING" "$INSTALL.tmp"
+      if [[ -e "$INSTALL" ]]; then mv -- "$INSTALL" "$INSTALL.old"; fi
+      mv -- "$INSTALL.tmp" "$INSTALL"
+      rm -rf -- "$INSTALL.old"
+    executable: /bin/bash
+  environment:
+    INSTALL: "{{ install_dir }}"
+    STAGING: "{{ staging }}"
+  when: source_diff.rc != 0
+  changed_when: true
+
+- name: Create the Docker drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Docker drop-in and the units
+  ansible.builtin.copy:
+    src: "{{ install_dir }}/host/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: docker-metadata.conf, dest: /etc/systemd/system/docker.service.d/common-dev.conf}
+    - {src: dev-data.service, dest: /etc/systemd/system/dev-data.service}
+    - {src: dev-projects.service, dest: /etc/systemd/system/dev-projects.service}
+  register: units
+
+- name: Install the dev-operator wrapper
+  ansible.builtin.copy:
+    src: "{{ install_dir }}/host/dev-operator.sh"
+    dest: /usr/local/bin/dev-operator
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Reload systemd after unit changes  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: units is changed
+
+- name: Enable Docker
+  ansible.builtin.systemd_service:
+    name: docker.service
+    enabled: true
+
+# Joining the tailnet is left to a person: `sudo tailscale up --advertise-tags=tag:dev-vm`.
+- name: Enable and start tailscaled
+  ansible.builtin.systemd_service:
+    name: tailscaled.service
+    enabled: true
+    state: started

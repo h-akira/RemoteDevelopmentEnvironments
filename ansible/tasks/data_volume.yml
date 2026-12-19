@@ -1,0 +1,57 @@
+---
+# Terraform's instance metadata decides, only before the first mount, whether an empty volume may be formatted.
+- name: Check whether the data volume is mounted
+  ansible.builtin.command:
+    argv: [systemctl, is-active, --quiet, dev-data.service]
+  register: data_active
+  changed_when: false
+  failed_when: false
+
+- name: Read the data volume initialization flag
+  ansible.builtin.uri:
+    url: http://169.254.169.254/opc/v2/instance/metadata/common_dev_initialize
+    headers:
+      Authorization: Bearer Oracle
+    return_content: true
+    timeout: 15
+  register: initialize
+  when: data_active.rc != 0
+
+- name: Check the data volume initialization flag
+  ansible.builtin.assert:
+    that: initialize.content | trim in ['true', 'false']
+    quiet: true
+  when: data_active.rc != 0
+
+- name: Write the data volume settings for the first mount
+  ansible.builtin.copy:
+    content: |
+      DEV_DATA_DEVICE={{ data_device }}
+      INITIALIZE_DATA_VOLUME={{ initialize.content | trim }}
+    dest: /etc/common-dev/volume.env
+    owner: root
+    group: root
+    mode: "0644"
+  when: data_active.rc != 0
+
+- name: Enable and start the data volume mount
+  ansible.builtin.systemd_service:
+    name: dev-data.service
+    enabled: true
+    state: started
+
+- name: Write the data volume settings for later mounts
+  ansible.builtin.copy:
+    content: |
+      DEV_DATA_DEVICE={{ data_device }}
+      INITIALIZE_DATA_VOLUME=false
+    dest: /etc/common-dev/volume.env
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start the development projects
+  ansible.builtin.systemd_service:
+    name: dev-projects.service
+    enabled: true
+    state: started

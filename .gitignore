@@ -12,3 +12,5 @@ __pycache__/
 /.claude/
 /.agents/
 /mdd/
+/build/
+/authorized_keys

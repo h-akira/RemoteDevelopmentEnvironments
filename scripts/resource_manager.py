@@ -19,13 +19,11 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 TERRAFORM_VERSION = "1.5.x"
 STACK_NAME_PREFIX = "stack-rde-"
 STATEFUL_OUTPUTS = ("compartment_ocid", "availability_domain", "data_volume_id", "source_namespace", "source_bucket")
-VM_SOURCES = ("host", "container")
 TERRAFORM_VARIABLES = "terraform.tfvars.json"
 ACTIVE_JOB_STATES = {"ACCEPTED", "IN_PROGRESS", "CANCELING"}
 STATELESS_RESOURCE_TYPES = {
   "oci_core_instance", "oci_core_internet_gateway", "oci_core_route_table",
   "oci_core_security_list", "oci_core_subnet", "oci_core_vcn", "oci_core_volume_attachment",
-  "oci_objectstorage_object",
 }
 
 
@@ -122,8 +120,7 @@ def package(root: Path, destination: Path, scope: str) -> None:
       raise WorkflowError(f"{variables_file} から永続側の入力値を取り除いてください。{', '.join(sorted(overrides))}")
   with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
     archive.writestr(variables_file.as_posix(), content)
-    sources = VM_SOURCES if scope == "stateless" else ()
-    for directory in ("terraform/env", "terraform/modules", *sources):
+    for directory in ("terraform/env", "terraform/modules"):
       for path in sorted((root / directory).rglob("*")):
         relative = path.relative_to(root)
         name = relative.name
@@ -133,7 +130,7 @@ def package(root: Path, destination: Path, scope: str) -> None:
           name.endswith((".tf", ".tf.json")) and not name.endswith((".tftest.hcl", ".tftest.json"))
         )
         is_bootstrap = relative.parent.name == "bootstrap"
-        if directory in VM_SOURCES or is_terraform or is_bootstrap:
+        if is_terraform or is_bootstrap:
           archive.write(path, relative.as_posix())
 
 

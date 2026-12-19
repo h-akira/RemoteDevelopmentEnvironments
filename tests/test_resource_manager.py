@@ -109,7 +109,6 @@ class ResourceManagerTests(unittest.TestCase):
     }))
     self.stateless_file = self.tf_file.parent / "terraform.tfvars.json"
     self.stateless_inputs = {
-      "ssh_public_key": "ssh-ed25519 AAAA fixture",
       "ssh_source_cidr": "203.0.113.42/32",
       "instance_image_id": "image",
       "instance_shape": "VM.Standard.A1.Flex",
@@ -123,15 +122,16 @@ class ResourceManagerTests(unittest.TestCase):
     self.app.plan("stateful")
     self.app.apply("stateful")
 
-  def test_package_contains_terraform_and_vm_sources(self):
+  def test_package_contains_only_terraform(self):
     for name in (".terraform/cache", "topology.tftest.hcl", "private.tfvars"):
       path = self.tf_file.parent / name
       path.parent.mkdir(parents=True, exist_ok=True)
       path.write_text("ignore")
+    # The VM files travel through the bucket, so none of them belong in the stack.
     sources = {
-      "host/install.sh": True, "host/dev_operator/__main__.py": True,
-      "terraform/modules/dev_environment/bootstrap/update.sh": True, "container/Dockerfile": True, "container/.dockerignore": True, "container/dotfiles/zsh/dot.zshrc": True,
-      "host/dev_operator/__pycache__/x.pyc": False, "container/.DS_Store": False, "docs/guide.md": False,
+      "terraform/modules/dev_environment/bootstrap/common-dev-apply": True,
+      "terraform/modules/dev_environment/bootstrap/__pycache__/x.pyc": False,
+      "host/dev_operator/__main__.py": False, "container/Dockerfile": False, "docs/guide.md": False,
     }
     for name in sources:
       path = self.root / name
@@ -187,7 +187,7 @@ class ResourceManagerTests(unittest.TestCase):
 
   def test_apply_rejects_changed_inputs(self):
     self.stateful_apply()
-    for change in ("terraform", "key", "stateful", "remote", "archive", "job"):
+    for change in ("terraform", "variable", "stateful", "remote", "archive", "job"):
       with self.subTest(change=change):
         self.tf_file.write_text("terraform {}\n")
         self.stateless_file.write_text(json.dumps(self.stateless_inputs))
@@ -196,8 +196,8 @@ class ResourceManagerTests(unittest.TestCase):
         stack = self.oci.stacks["stack-rde-stateless"]
         if change == "terraform":
           self.tf_file.write_text("terraform { }\n")
-        elif change == "key":
-          self.stateless_file.write_text(json.dumps({**self.stateless_inputs, "ssh_public_key": "ssh-ed25519 AAAA other"}))
+        elif change == "variable":
+          self.stateless_file.write_text(json.dumps({**self.stateless_inputs, "ssh_source_cidr": "203.0.113.43/32"}))
         elif change == "stateful":
           self.oci.outputs["data_volume_id"] = "volume-b"
         elif change == "remote":
@@ -246,7 +246,7 @@ class ResourceManagerTests(unittest.TestCase):
     self.app.apply("stateless")
     self.oci.associated = [
       {"resource-type": "oci_core_instance", "resource-id": "ocid1.instance.oc1..current"},
-      {"resource-type": "oci_objectstorage_object", "resource-id": "n/namespace-a/b/bucket-a/o/host/install.sh"},
+      {"resource-type": "oci_core_vcn", "resource-id": "ocid1.vcn.oc1..current"},
     ]
     with self.assertRaisesRegex(rm.WorkflowError, "停止"), patch("builtins.input", return_value="stack-rde-stateless"):
       self.app.destroy()

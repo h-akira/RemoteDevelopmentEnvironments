@@ -27,30 +27,6 @@ variable "ssh_source_cidr" {
   }
 }
 
-variable "ssh_public_key" {
-  type    = string
-  default = null
-
-  validation {
-    condition     = var.ssh_public_key == null || can(regex("^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+( [^\\r\\n]*)?$", trimspace(var.ssh_public_key)))
-    error_message = "ssh_public_key must be a single OpenSSH public key."
-  }
-}
-
-variable "ssh_public_keys" {
-  type     = list(string)
-  default  = []
-  nullable = false
-
-  validation {
-    condition = alltrue([
-      for key in var.ssh_public_keys :
-      can(regex("^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+( [^\\r\\n]*)?$", trimspace(key)))
-    ])
-    error_message = "Each entry in ssh_public_keys must be a single OpenSSH public key."
-  }
-}
-
 variable "initialize_data_volume" {
   type    = bool
   default = false

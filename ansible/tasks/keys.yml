@@ -1,0 +1,43 @@
+---
+# authorized_keys in the bucket is the one list of keys, for dev-admin and for every development
+# container. A missing, empty or invalid file stops here and leaves the current keys.
+- name: Check that authorized_keys holds public keys
+  ansible.builtin.command:
+    argv: [ssh-keygen, -l, -f, "{{ staging }}/authorized_keys"]
+  changed_when: false
+
+- name: Create the dev-admin SSH directory
+  ansible.builtin.file:
+    path: /home/dev-admin/.ssh
+    state: directory
+    owner: dev-admin
+    group: dev-admin
+    mode: "0700"
+
+- name: Write the dev-admin authorized_keys
+  ansible.builtin.copy:
+    src: "{{ staging }}/authorized_keys"
+    dest: /home/dev-admin/.ssh/authorized_keys
+    remote_src: true
+    owner: dev-admin
+    group: dev-admin
+    mode: "0600"
+
+# Containers mount this directory. The copy below replaces the file with a new one, and a mount of
+# the file itself would keep showing the old one.
+- name: Create the directory the containers mount
+  ansible.builtin.file:
+    path: /etc/common-dev/ssh-keys
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the authorized_keys the containers read
+  ansible.builtin.copy:
+    src: "{{ staging }}/authorized_keys"
+    dest: /etc/common-dev/ssh-keys/authorized_keys
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"

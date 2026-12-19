@@ -1,0 +1,25 @@
+---
+- name: Remove dangling images
+  ansible.builtin.command:
+    argv: [docker, image, prune, --force]
+  register: prune
+  changed_when: "'deleted:' in prune.stdout | lower"
+
+# The layers, not the image ID: the ID can change on every build even when every layer is cached.
+- name: Get the layers of the current image
+  ansible.builtin.command:
+    argv: [docker, image, inspect, --format, "{% raw %}{{json .RootFS.Layers}}{% endraw %}", "{{ image }}"]
+  register: image_before
+  changed_when: false
+  failed_when: false
+
+- name: Build the common image
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'build'] + build_args.split() + ['--tag', image, staging ~ '/container'] }}"
+  changed_when: false
+
+- name: Get the layers of the built image
+  ansible.builtin.command:
+    argv: [docker, image, inspect, --format, "{% raw %}{{json .RootFS.Layers}}{% endraw %}", "{{ image }}"]
+  register: image_after
+  changed_when: image_after.stdout != image_before.stdout

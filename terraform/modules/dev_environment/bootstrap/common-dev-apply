@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Fixed at VM launch, so keep it small and generic. Fetch everything in the source bucket, then run
+# its Ansible playbook. cloud-init runs it once at the first boot; after that, `sudo common-dev-apply`.
+# Arguments are passed on to `docker build` by the playbook.
+set -euo pipefail
+
+cd /
+lib=/usr/local/lib/common-dev
+venv=$lib/env
+staging=/opt/common-dev-staging
+# shellcheck source=/dev/null
+source /etc/common-dev/source.env
+
+exec 9> /run/common-dev-update.lock
+flock --nonblock 9 || { echo "別の更新処理が実行中です。" >&2; exit 1; }
+
+# The first run only: later versions are set by ansible/requirements.txt in the bucket.
+if [[ ! -x "$venv/bin/ansible-playbook" ]]; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-venv
+  python3 -m venv "$venv"
+  "$venv/bin/python" -m pip install ansible-core==2.21.7 oci==2.194.0
+fi
+
+rm -rf "$staging"
+"$venv/bin/python" "$lib/fetch.py" "$SOURCE_NAMESPACE" "$SOURCE_BUCKET" "$staging"
+exec "$venv/bin/ansible-playbook" --inventory localhost, --connection local \
+  --extra-vars ansible_python_interpreter=/usr/bin/python3 --extra-vars "build_args=$*" \
+  "$staging/ansible/site.yml"

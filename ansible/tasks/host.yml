@@ -1,0 +1,48 @@
+---
+- name: Read the Ubuntu release
+  ansible.builtin.setup:
+    gather_subset: [distribution]
+
+- name: Install the Tailscale signing key once
+  ansible.builtin.get_url:
+    url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+    force: false
+
+- name: Add the Tailscale repository
+  ansible.builtin.copy:
+    content: >
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+      https://pkgs.tailscale.com/stable/ubuntu {{ ansible_facts['distribution_release'] }} main
+    dest: /etc/apt/sources.list.d/tailscale.list
+    owner: root
+    group: root
+    mode: "0644"
+  register: tailscale_repository
+
+# state=present never upgrades: upgrading docker.io would restart the running development
+# containers, and upgrading tailscale would drop the connections made through the tailnet.
+- name: Install the host packages without upgrading installed ones
+  ansible.builtin.apt:
+    name: [curl, docker-buildx, docker.io, e2fsprogs, iptables, openssh-client, tailscale]
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: "{{ 0 if tailscale_repository is changed else 3600 }}"
+
+- name: Install the Python packages of dev-operator
+  ansible.builtin.pip:
+    requirements: "{{ staging }}/host/requirements.txt"
+    executable: /usr/local/lib/common-dev/env/bin/pip
+
+- name: Start Docker
+  ansible.builtin.systemd_service:
+    name: docker.service
+    state: started
+
+# The script only inserts the rules that are missing, so running it again is harmless.
+- name: Keep containers away from the metadata, the host SSH and the tailnet
+  ansible.builtin.command:
+    argv: [/bin/bash, "{{ staging }}/host/metadata-guard.sh"]
+  changed_when: false

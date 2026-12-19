@@ -10,7 +10,6 @@ variables {
   source_namespace    = "namespace"
   source_bucket       = "bucket-rde-source"
   ssh_source_cidr     = "203.0.113.42/32"
-  ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFG8UFKdEWd7v3jcJpFOKIXCze8cJdIwkJJG01sfH6Rw test"
   instance_image_id   = "ocid1.image.oc1.iad.ubuntu"
   instance_shape      = "VM.Standard.A1.Flex"
   instance_ocpus      = 1

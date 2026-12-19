@@ -22,9 +22,9 @@ PROJECT_MOUNTS = (
 
 
 class Runtime:
-  def __init__(self, root: Path, public_key: Path, image: str = "common-dev-workspace:local") -> None:
+  def __init__(self, root: Path, public_keys: Path, image: str = "common-dev-workspace:local") -> None:
     self.root = root
-    self.public_key = public_key
+    self.public_keys = public_keys
     self.image = image
 
   @staticmethod
@@ -133,7 +133,7 @@ class Runtime:
       self.docker(
         "create", "--name", name, "--label", label, "--network", name, *CONTAINER_LIMITS,
         "--publish", f"127.0.0.1:{port}:22", *mounts,
-        "--mount", f"type=bind,source={self.public_key},target=/run/dev-ssh/authorized_keys,readonly",
+        "--mount", f"type=bind,source={self.public_keys},target=/run/dev-ssh/keys,readonly",
         "--mount", f"type=bind,source={key},target=/run/dev-ssh/ssh_host_ed25519_key,readonly",
         self.image,
       )

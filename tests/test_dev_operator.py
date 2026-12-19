@@ -75,6 +75,17 @@ class OperatorTests(unittest.TestCase):
         for flag, value in (("--memory", "2g"), ("--memory-swap", "2g"), ("--cpus", "0.75"), ("--pids-limit", "512")):
           self.assertEqual(arguments[arguments.index(flag) + 1], value)
 
+  def test_new_container_mounts_the_public_key_directory_read_only(self):
+    keys = self.root / "ssh-keys"
+    runtime = Runtime(self.root, keys)
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    with patch.object(runtime, "prepare_project", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[None, {}]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
+      runtime.start(project)
+    arguments = next(call.args for call in docker.call_args_list if call.args[0] == "create")
+    # A directory, not the file: replacing the file would not reach a running container that mounts the file.
+    self.assertIn(f"type=bind,source={keys},target=/run/dev-ssh/keys,readonly", arguments)
+    self.assertFalse([argument for argument in arguments if "/run/dev-ssh/authorized_keys" in argument])
+
   def test_start_prepares_project_storage_and_preserves_codex_settings(self):
     runtime = Runtime(self.root, self.root / "authorized_keys")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
@@ -232,7 +243,7 @@ class OperatorTests(unittest.TestCase):
       with self.subTest(args=args, code=code), patch("dev_operator.__main__.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
         run.return_value.returncode = code
         self.assertEqual(main(args, app), int(code != 0))
-        run.assert_called_once_with(["/bin/bash", "/usr/local/lib/common-dev/update.sh", *flags])
+        run.assert_called_once_with(["/bin/bash", "/usr/local/sbin/common-dev-apply", *flags])
         self.assertEqual("dev-operator recreate" in output.getvalue(), code == 0)
     self.assertEqual(self.runtime.calls, [])
 

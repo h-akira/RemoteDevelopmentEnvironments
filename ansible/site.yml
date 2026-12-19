@@ -1,0 +1,40 @@
+---
+# Applies the bucket contents, fetched into /opt/common-dev-staging, to this host. Run by common-dev-apply.
+# import_tasks is static, so the task files are read before the staging directory is moved.
+- name: Apply the common development environment
+  hosts: all
+  gather_facts: false
+  vars:
+    staging: "{{ playbook_dir | dirname }}"
+    install_dir: /opt/common-dev
+    image: common-dev-workspace:local
+    data_device: /dev/oracleoci/oraclevdb
+  tasks:
+    # Keys come first, so the admin SSH works even if a later task fails.
+    - name: Apply the SSH public keys
+      ansible.builtin.import_tasks: tasks/keys.yml
+      tags: [keys]
+
+    - name: Prepare the host packages and Docker
+      ansible.builtin.import_tasks: tasks/host.yml
+      tags: [host]
+
+    # Build before switching, so a failed build leaves the current files and image in use.
+    - name: Build the common image
+      ansible.builtin.import_tasks: tasks/image.yml
+      tags: [image]
+
+    - name: Install the host files and services
+      ansible.builtin.import_tasks: tasks/install.yml
+      tags: [install]
+
+    - name: Mount the data volume and start the projects
+      ansible.builtin.import_tasks: tasks/data_volume.yml
+      tags: [data_volume]
+
+    # Last, because it can replace the running ansible-core.
+    - name: Set the versions of Ansible and the OCI SDK
+      ansible.builtin.pip:
+        requirements: "{{ install_dir }}/ansible/requirements.txt"
+        executable: /usr/local/lib/common-dev/env/bin/pip
+      tags: [install]
