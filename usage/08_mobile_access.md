@@ -64,7 +64,7 @@ sudo tailscale serve status
 1. Google Play から **Tailscale** を入れ、同じアカウントでログインします。管理画面の「Machines」に、スマホと `oci-dev` が表示されます。
 2. Google Play から **Termius** を入れます。無料の Starter プランで、SSH と SFTP を使えます。
 3. Termius の「Keychain」で、新しい SSH 鍵を Ed25519 で作ります。作った鍵の公開鍵をコピーし、ローカルの PC などに送ります。 [Termius の鍵](https://docs.termius.com/keychain/ssh-keys-and-certificates)
-4. PC 側のリポジトリ直下の `authorized_keys` を開き、PC とスマホの公開鍵を、1行に1つずつ書きます。公開鍵の各行をコピーし、秘密鍵は Termius に保管します。
+4. PC 側のリポジトリの `ansible/files/authorized_keys` を開き、PC とスマホの公開鍵を、1行に1つずつ書きます。公開鍵の各行をコピーし、秘密鍵は Termius に保管します。
 
 ```text
 <PC の OpenSSH 公開鍵1行>
@@ -79,7 +79,7 @@ sudo tailscale serve status
 > - 鍵を失くしたり、漏らしたりしたときの影響は、全プロジェクトに及びます。下のとおり、すぐに一覧から外してください。
 > - コンテナの中の `~/.ssh/authorized_keys` に鍵を足しても、`sshd` は読まないので、入れるようになりません。AI がコンテナの中から、自分で入れる鍵を増やすこともできません。
 
-スマホを失くしたら、Tailscale の管理画面の「Machines」でスマホを削除し、`authorized_keys` からスマホの公開鍵の行を消します。そのあと `make sync` と、ホストでの `dev-operator update` で反映します。反映するまで、その鍵は使えるので、先に Tailscale でスマホを外します。
+スマホを失くしたら、Tailscale の管理画面の「Machines」でスマホを削除し、`ansible/files/authorized_keys` からスマホの公開鍵の行を消します。そのあと `make sync` と、ホストでの `dev-operator update` で反映します。反映するまで、その鍵は使えるので、先に Tailscale でスマホを外します。
 
 ## 3. 接続する
 

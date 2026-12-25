@@ -15,7 +15,7 @@
 
 - name: Build the common image
   ansible.builtin.command:
-    argv: "{{ ['docker', 'build'] + build_args.split() + ['--tag', image, staging ~ '/container'] }}"
+    argv: "{{ ['docker', 'build'] + build_args.split() + ['--tag', image, files_dir ~ '/container'] }}"
   changed_when: false
 
 - name: Get the layers of the built image

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import yaml
 
-HOST = Path(__file__).resolve().parents[1] / "host"
+HOST = Path(__file__).resolve().parents[1] / "ansible" / "files" / "host"
 sys.path.insert(0, str(HOST))
 
 from dev_operator.__main__ import Application, main

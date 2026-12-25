@@ -1,7 +1,7 @@
 ---
 - name: Compare the installed files with the bucket
   ansible.builtin.command:
-    argv: [diff, --recursive, --brief, --no-dereference, "{{ staging }}", "{{ install_dir }}"]
+    argv: [diff, --recursive, --brief, --no-dereference, "{{ files_dir }}", "{{ install_dir }}"]
   register: source_diff
   changed_when: false
   failed_when: false
@@ -14,14 +14,14 @@
     cmd: |
       set -euo pipefail
       rm -rf -- "$INSTALL.tmp" "$INSTALL.old"
-      cp -a -- "$STAGING" "$INSTALL.tmp"
+      cp -a -- "$SOURCE" "$INSTALL.tmp"
       if [[ -e "$INSTALL" ]]; then mv -- "$INSTALL" "$INSTALL.old"; fi
       mv -- "$INSTALL.tmp" "$INSTALL"
       rm -rf -- "$INSTALL.old"
     executable: /bin/bash
   environment:
     INSTALL: "{{ install_dir }}"
-    STAGING: "{{ staging }}"
+    SOURCE: "{{ files_dir }}"
   when: source_diff.rc != 0
   changed_when: true
 

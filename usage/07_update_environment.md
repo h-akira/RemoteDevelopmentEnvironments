@@ -4,9 +4,9 @@
 
 | 変えたいもの | 編集する場所 | 反映方法 |
 |---|---|---|
-| 開発コンテナのツール、zsh・vim・tmux の設定 | `container/` | このページの手順 |
-| `dev-operator` などホストの処理、ホストの設定の Ansible | `host/`、`ansible/` | このページの手順 1〜3 |
-| SSH 公開鍵の追加と削除 | `authorized_keys` | [スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)（手順 2・3 だけ） |
+| 開発コンテナのツール、zsh・vim・tmux の設定 | `ansible/files/container/` | このページの手順 |
+| `dev-operator` などホストの処理、ホストの設定の Ansible | `ansible/files/host/`、`ansible/tasks/` | このページの手順 1〜3 |
+| SSH 公開鍵の追加と削除 | `ansible/files/authorized_keys` | [スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)（手順 2・3 だけ） |
 | Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |
 | VM の形状、OS イメージ、cloud-init（`bootstrap/`） | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |
 
@@ -14,10 +14,10 @@
 
 ### 1. ローカルで編集して確認する
 
-`container/`、`host/`、`ansible/` を編集し、リポジトリ直下でイメージを作れることを確認します。
+`ansible/` を編集し、リポジトリ直下でイメージを作れることを確認します。
 
 ```sh
-docker build -t rde-workspace:preview container
+docker build -t rde-workspace:preview ansible/files/container
 ```
 
 ### 2. 配布元に反映する
@@ -28,7 +28,7 @@ docker build -t rde-workspace:preview container
 make sync
 ```
 
-`host/`、`container/`、`ansible/`、`authorized_keys` を、バケット `bucket-rde-source` に置きます。ローカルに無くなったファイルは、バケットからも消えます（前のバージョンはバケットに残ります）。この時点では、バケットのファイルが変わるだけです。VM と開発コンテナには影響しません。
+`ansible/` を、バケット `bucket-rde-source` に置きます。公開鍵の一覧 `ansible/files/authorized_keys` が無いか空なら、何もせずに止まります。ローカルに無くなったファイルは、バケットからも消えます（前のバージョンはバケットに残ります）。この時点では、バケットのファイルが変わるだけです。VM と開発コンテナには影響しません。
 
 ### 3. ホストを更新する
 
@@ -62,7 +62,7 @@ dev-operator update --no-cache
 
 ## 元に戻す
 
-`container/`、`host/`、`ansible/` を Git で前の内容に戻し、同じ手順で更新します。
+`ansible/` を Git で前の内容に戻し、同じ手順で更新します。
 
 ## うまくいかないとき
 

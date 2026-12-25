@@ -33,7 +33,7 @@
 
 - name: Install the Python packages of dev-operator
   ansible.builtin.pip:
-    requirements: "{{ staging }}/host/requirements.txt"
+    requirements: "{{ files_dir }}/host/requirements.txt"
     executable: /usr/local/lib/common-dev/env/bin/pip
 
 - name: Start Docker
@@ -44,5 +44,5 @@
 # The script only inserts the rules that are missing, so running it again is harmless.
 - name: Keep containers away from the metadata, the host SSH and the tailnet
   ansible.builtin.command:
-    argv: [/bin/bash, "{{ staging }}/host/metadata-guard.sh"]
+    argv: [/bin/bash, "{{ files_dir }}/host/metadata-guard.sh"]
   changed_when: false

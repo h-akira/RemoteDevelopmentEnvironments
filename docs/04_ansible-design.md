@@ -6,7 +6,7 @@ Ansible は、OCI 上の開発 VM の中で、管理用 SSH と開発コンテ�
 
 ```mermaid
 flowchart LR
-  Local["ローカルのファイル<br/>host/ container/ ansible/ authorized_keys"] -->|"make sync"| Bucket["bucket-rde-source<br/>ファイルをそのまま置く"]
+  Local["ローカルの ansible/<br/>site.yml tasks/ files/"] -->|"make sync"| Bucket["bucket-rde-source<br/>ファイルをそのまま置く"]
   Cloud["初回: cloud-init"] --> Apply["common-dev-apply"]
   SSH["日常: 管理用 SSH から sudo"] --> Apply
   Bucket -->|"VM の権限で全部取得"| Apply
@@ -17,14 +17,23 @@ flowchart LR
 
 | 担当 | 管理対象と権限 |
 |---|---|
-| バケット `bucket-rde-source` | 配布物の正。`host/`、`container/`、`ansible/`、`authorized_keys` を、ローカルと同じパスのファイルのまま置く。バージョニングを有効にし、前のバージョンを自動で消す設定は入れない。作成と VM の読み取り権限は Terraform の `stateful` が管理する |
-| `make sync` | ローカルのファイルをバケットへ `oci os object sync --delete` で置く。ローカルに無いオブジェクトは削除する（前のバージョンはバケットに残る）。`make apply` は、最初に必ず `make sync` を実行する |
+| バケット `bucket-rde-source` | 配布物の正。`ansible/` を、ローカルと同じパスのファイルのまま置く。バージョニングを有効にし、前のバージョンを自動で消す設定は入れない。作成と VM の読み取り権限は Terraform の `stateful` が管理する |
+| `make sync` | ローカルのファイルをバケットへ `oci os object sync --delete` で置く。ローカルに無いオブジェクトは削除する（前のバージョンはバケットに残る）。`ansible/files/authorized_keys` が無いか空なら、バケットに触らずに止まる。`make apply` は、最初に必ず `make sync` を実行する |
 | Terraform の `stateless` | VM とネットワークを管理する。VM の `user_data` には cloud-init の設定だけを渡す。バケットの中身は管理しない |
 | VM 内の cloud-init | 初回起動のときだけ、下の「cloud-init が置くもの」を置き、`common-dev-apply` を1回実行する |
 | `common-dev-apply` | バケットの全部を取得し、`ansible/site.yml` を実行する |
 | VM 内の Ansible | 公開鍵、ホストのパッケージ・ファイル・サービス、共通イメージ、データボリュームのマウントを反映する。cloud-init が置いたものには触らない |
 
 バケットへの書き込み権限は、VM の root 権限に等しい。VM が取得したファイルを root で実行するためである。
+
+`ansible/` の中の責務は、次のとおり。
+
+| 置き場 | 内容 | VM での配置先 |
+|---|---|---|
+| `site.yml`、`tasks/`、`requirements.txt` | 反映の手順と、Ansible のバージョン | 取得先の `/opt/common-dev-staging` から実行する |
+| `files/host/` | `dev-operator`、ホストのスクリプト、systemd のユニット | `/opt/common-dev/host/` |
+| `files/container/` | 共通イメージの定義 | `/opt/common-dev/container/` |
+| `files/authorized_keys` | 接続する端末の公開鍵の一覧。Git に入れない | 下の「公開鍵の管理」 |
 
 ## cloud-init が置くもの
 
@@ -59,7 +68,7 @@ VM の作り直しまで変えられないので、最小限で汎用的な内�
 | 5 | データボリュームのマウントとプロジェクトの起動 |
 | 6 | `ansible/requirements.txt` に合わせた `ansible-core` と OCI SDK のバージョン。実行中の `ansible-core` を置き換えうるので、最後に行う |
 
-- イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。切り替えは、`/opt/common-dev-staging` の内容を別の名前にコピーしてから、名前を入れ替えて行う。`/opt/common-dev-staging` は実行中の playbook の置き場なので、移動も削除もしない。次の `common-dev-apply` が、取得の前に消す。
+- イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。切り替えは、`files/` の内容を別の名前にコピーしてから、名前を入れ替えて行う。`/opt/common-dev-staging` は実行中の playbook の置き場なので、移動も削除もしない。次の `common-dev-apply` が、取得の前に消す。
 - 共通イメージが変わったかどうかは、イメージの ID ではなく、レイヤーの一覧で判定する。イメージの ID は、すべてのレイヤーがキャッシュされていても、ビルドのたびに変わりうる。
 - 同じ内容で再実行しても、設定とサービスは変わらない。
 - パッケージは、インストール済みのものを更新しない。`docker.io` の更新は稼働中の開発コンテナを再起動し、`tailscale` の更新は tailnet の接続を切るためである。
@@ -74,7 +83,7 @@ Ansible は、`dev-operator` と共通の venv `/usr/local/lib/common-dev/env` �
 
 ## 公開鍵の管理
 
-人が用意した `authorized_keys` を、バケットにそのまま置く。Git には入れない。管理用 SSH と全開発コンテナで、同じ一覧を使う。
+人が用意した `ansible/files/authorized_keys` を、バケットにそのまま置く。Git には入れない。管理用 SSH と全開発コンテナで、同じ一覧を使う。
 
 | 配置先 | 内容 |
 |---|---|

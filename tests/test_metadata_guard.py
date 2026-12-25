@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-GUARD = Path(__file__).resolve().parents[1] / "host" / "metadata-guard.sh"
+GUARD = Path(__file__).resolve().parents[1] / "ansible" / "files" / "host" / "metadata-guard.sh"
 
 # A stub iptables that keeps rules in a file: -C checks, -I inserts.
 STUB = """#!/bin/bash

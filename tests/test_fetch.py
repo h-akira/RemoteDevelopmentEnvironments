@@ -32,7 +32,7 @@ class FetchTests(unittest.TestCase):
     self.target = Path(folder.name) / "new"
 
   def test_downloads_every_page(self):
-    objects = {"container/.dockerignore": b"*", "container/Dockerfile": b"FROM x", "host/install.sh": "日本語".encode()}
+    objects = {"ansible/files/container/.dockerignore": b"*", "ansible/files/container/Dockerfile": b"FROM x", "ansible/files/host/volume.sh": "日本語".encode()}
     fetch.download(FakeClient(objects), "namespace", "bucket", self.target)
     found = {path.relative_to(self.target).as_posix(): path.read_bytes() for path in self.target.rglob("*") if path.is_file()}
     self.assertEqual(found, objects)

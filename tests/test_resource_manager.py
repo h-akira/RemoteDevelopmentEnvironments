@@ -131,7 +131,7 @@ class ResourceManagerTests(unittest.TestCase):
     sources = {
       "terraform/modules/dev_environment/bootstrap/common-dev-apply": True,
       "terraform/modules/dev_environment/bootstrap/__pycache__/x.pyc": False,
-      "host/dev_operator/__main__.py": False, "container/Dockerfile": False, "docs/guide.md": False,
+      "ansible/files/host/dev_operator/__main__.py": False, "ansible/files/container/Dockerfile": False, "docs/guide.md": False,
     }
     for name in sources:
       path = self.root / name

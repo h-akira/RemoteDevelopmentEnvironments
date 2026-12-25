@@ -13,4 +13,4 @@ __pycache__/
 /.agents/
 /mdd/
 /build/
-/authorized_keys
+/ansible/files/authorized_keys

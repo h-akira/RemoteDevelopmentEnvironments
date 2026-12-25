@@ -68,7 +68,7 @@ flowchart LR
 
 ## プロジェクト管理
 
-開発コンテナは、公式の `ubuntu:24.04` を元にした共通イメージを使う。定義は `container/`、VM で動く管理処理は `host/` に置く。
+開発コンテナは、公式の `ubuntu:24.04` を元にした共通イメージを使う。定義は `ansible/files/container/`、VM で動く管理処理（`dev-operator` など）は `ansible/files/host/` に置く。
 
 | 分類 | イメージに含むもの |
 |---|---|
@@ -76,7 +76,7 @@ flowchart LR
 | 開発ツール | Node.js 26、Python 3、Claude Code、Codex |
 | シェルと端末 | zsh（ログインシェル）、tmux、vim |
 
-シェル、エディタ、tmux の設定は `container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
+シェル、エディタ、tmux の設定は `ansible/files/container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
 イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 2 GiB、CPU 0.75 コア相当、PID 512 とする。
 
 `dev-operator` はホスト上で動く Python の CLI で、サブコマンドの引数に `argparse` を使う。`/srv/dev-data/projects.yaml` をマスター YAML とし、プロジェクト名をキーに、固定のランダム ID、SSH ポート、一括起動の対象を示す `autostart` を記録する。`dev-operator create` は `autostart: true` で登録し、コンテナを起動して SSH 設定を表示する。`dev-operator list` では YAML の設定と実際の稼働状態を確認できる。
@@ -129,11 +129,13 @@ VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-in
 
 ## 配布と更新
 
-VM に置くファイルは、Object Storage の非公開バケット `bucket-rde-source` を経由して届ける。バケットには、ローカルの `host/`、`container/`、`ansible/` と、人が用意した公開鍵の一覧 `authorized_keys` を、ファイルのまま置く。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
+VM に置くファイルは、Object Storage の非公開バケット `bucket-rde-source` を経由して届ける。バケットには、ローカルの `ansible/` を、ファイルのまま置く。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
+
+リポジトリでは、OCI 上に作るものを `terraform/`、VM の中に作るものを `ansible/` に置く。`ansible/` の中は、反映の手順（`site.yml`、`tasks/`）と、届ける中身（`files/`）に分ける。人が用意する公開鍵の一覧 `ansible/files/authorized_keys` は、Git に入れない。
 
 ```mermaid
 flowchart LR
-  REPO["ローカルのファイル"] -->|"make sync"| BUCKET["bucket-rde-source"]
+  REPO["ローカルの ansible/"] -->|"make sync"| BUCKET["bucket-rde-source"]
   BUCKET -->|"初回起動、dev-operator update"| APPLY["common-dev-apply"]
   APPLY -->|"ansible-playbook"| VM["/opt/common-dev"]
   VM -->|"docker build"| IMAGE["共通イメージ"]
@@ -143,6 +145,6 @@ flowchart LR
 | 置き場所 | 内容 | 変更の反映 |
 |---|---|---|
 | `terraform/modules/dev_environment/bootstrap/` | cloud-init が置く `fetch.py` と `common-dev-apply`。`user_data` に入る | VM の置き換え |
-| `host/`、`container/`、`ansible/`、`authorized_keys` | 上記以外のすべて | `make sync` の後、`dev-operator update` |
+| `ansible/` | 上記以外のすべて | `make sync` の後、`dev-operator update` |
 
 `make apply` は、最初に必ず `make sync` を実行する。新しい VM が初回起動のときに、バケットの内容を取得できるようにするためである。仕組みの詳細は [Ansible 設計](04_ansible-design.md) にある。 [更新手順](../usage/07_update_environment.md)

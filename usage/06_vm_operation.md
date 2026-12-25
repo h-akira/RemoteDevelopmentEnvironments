@@ -44,3 +44,21 @@ fi
 ## 削除した環境を再構築する
 
 `initialize_data_volume` を `false` にして、ローカルで `make plan` と `make apply` を実行します。`make apply` は先に `make sync` でバケットを最新にするので、新しい VM はバケットの内容（公開鍵を含む）で設定されます。新しい VM に同じ共有ボリュームが接続されます。`make outputs` で公開 IPv4 を確認し、[ローカルの SSH 設定](02_ssh_connection.md#ローカルの-ssh-設定に追加する)を更新します。ホストに接続して `dev-operator list` でプロジェクトの状態を確認します。このガイドの構成で作成したプロジェクトでは、開発コンテナの `/workspace` に作業が残っていることを確かめます。コンテナに追加していた OS パッケージは[開発コンテナ内で入れ直します](04_development.md#os-パッケージを入れる)。[Claude Code と Codex](04_development.md#claude-code-と-codex-を使う) は共通イメージに入っているので、保存済みの履歴から再開できます。
+
+## 永続側を削除する前にバケットを空にする
+
+配布用のバケット `bucket-rde-source` は、上書きや削除をしたファイルの前のバージョンも残します。バージョンが1つでも残っていると、バケットは削除できません（`BucketNotEmpty`）。`stateful` のバケットを削除するときは、先に全バージョンを削除します。**この操作は取り消せません。** VM がある間に実行すると、`make sync` をやり直すまで `dev-operator update` が失敗します。
+
+```sh
+oci os object bulk-delete-versions --bucket-name bucket-rde-source
+```
+
+確認に答えると、すべてのファイルの全バージョンが削除されます。次のコマンドの結果に、ファイルの `name` が1つも出なければ、空になっています。
+
+```sh
+oci os object list-object-versions --bucket-name bucket-rde-source --all
+```
+
+共有ボリュームは、Terraform の `prevent_destroy` で削除から保護しています。バケットを空にしても、作業データには影響しません。
+
+[OCI CLI の `bulk-delete-versions`](https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/os/object/bulk-delete-versions.html)（OCI CLI 3.99.0 で動作を確認、2026-12-25）

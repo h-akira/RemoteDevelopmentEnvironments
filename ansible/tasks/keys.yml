@@ -3,7 +3,7 @@
 # container. A missing, empty or invalid file stops here and leaves the current keys.
 - name: Check that authorized_keys holds public keys
   ansible.builtin.command:
-    argv: [ssh-keygen, -l, -f, "{{ staging }}/authorized_keys"]
+    argv: [ssh-keygen, -l, -f, "{{ files_dir }}/authorized_keys"]
   changed_when: false
 
 - name: Create the dev-admin SSH directory
@@ -16,7 +16,7 @@
 
 - name: Write the dev-admin authorized_keys
   ansible.builtin.copy:
-    src: "{{ staging }}/authorized_keys"
+    src: "{{ files_dir }}/authorized_keys"
     dest: /home/dev-admin/.ssh/authorized_keys
     remote_src: true
     owner: dev-admin
@@ -35,7 +35,7 @@
 
 - name: Write the authorized_keys the containers read
   ansible.builtin.copy:
-    src: "{{ staging }}/authorized_keys"
+    src: "{{ files_dir }}/authorized_keys"
     dest: /etc/common-dev/ssh-keys/authorized_keys
     remote_src: true
     owner: root

@@ -4,11 +4,13 @@ PYTHON ?= python3
 SOURCE_BUCKET ?= bucket-rde-source
 
 # Put the files the VM fetches into the bucket as they are. The bucket becomes a copy of them:
-# objects that are no longer here are deleted (the bucket keeps earlier versions).
+# objects that are no longer here are deleted (the bucket keeps earlier versions). Without the
+# public keys a new VM could not be reached, so stop before touching the bucket.
 sync:
+	@test -s ansible/files/authorized_keys || { echo "ansible/files/authorized_keys に公開鍵がありません。" >&2; exit 1; }
 	rm -rf build/bucket
 	mkdir -p build/bucket
-	rsync -a --exclude __pycache__ --exclude "*.pyc" --exclude .DS_Store host container ansible authorized_keys build/bucket/
+	rsync -a --exclude __pycache__ --exclude "*.pyc" --exclude .DS_Store ansible build/bucket/
 	oci os object sync --bucket-name $(SOURCE_BUCKET) --src-dir build/bucket --delete
 
 stateful-plan:

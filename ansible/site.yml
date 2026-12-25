@@ -1,11 +1,11 @@
 ---
 # Applies the bucket contents, fetched into /opt/common-dev-staging, to this host. Run by common-dev-apply.
-# import_tasks is static, so the task files are read before the staging directory is moved.
+# tasks/ holds the steps, files/ what they put on this host.
 - name: Apply the common development environment
   hosts: all
   gather_facts: false
   vars:
-    staging: "{{ playbook_dir | dirname }}"
+    files_dir: "{{ playbook_dir }}/files"
     install_dir: /opt/common-dev
     image: common-dev-workspace:local
     data_device: /dev/oracleoci/oraclevdb
@@ -35,6 +35,6 @@
     # Last, because it can replace the running ansible-core.
     - name: Set the versions of Ansible and the OCI SDK
       ansible.builtin.pip:
-        requirements: "{{ install_dir }}/ansible/requirements.txt"
+        requirements: "{{ playbook_dir }}/requirements.txt"
         executable: /usr/local/lib/common-dev/env/bin/pip
       tags: [install]

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-HOST = Path(__file__).resolve().parents[1] / "host"
+HOST = Path(__file__).resolve().parents[1] / "ansible" / "files" / "host"
 sys.path.insert(0, str(HOST))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
