@@ -1,7 +1,8 @@
 ---
+# Running dev-operator leaves __pycache__ in the installed files.
 - name: Compare the installed files with the bucket
   ansible.builtin.command:
-    argv: [diff, --recursive, --brief, --no-dereference, "{{ files_dir }}", "{{ install_dir }}"]
+    argv: [diff, --recursive, --brief, --no-dereference, --exclude=__pycache__, "{{ files_dir }}", "{{ install_dir }}"]
   register: source_diff
   changed_when: false
   failed_when: false
