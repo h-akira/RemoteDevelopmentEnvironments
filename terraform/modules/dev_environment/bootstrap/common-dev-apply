@@ -3,6 +3,8 @@
 # its Ansible playbook. cloud-init runs it once at the first boot; after that, `sudo common-dev-apply`.
 # Arguments are passed on to `docker build` by the playbook.
 set -euo pipefail
+# SSH clients send their own locale, and Ansible does not start with one this host lacks.
+export LC_ALL=C.UTF-8
 
 cd /
 lib=/usr/local/lib/common-dev
