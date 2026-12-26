@@ -185,6 +185,14 @@ class ApplicationGitHubTests(unittest.TestCase):
     self.assertNotIn("github_pat_A1", output)
     self.assertNotIn("personal-access-tokens", output)
 
+  def test_the_received_length_and_ending_appear_before_asking_github(self) -> None:
+    for token, expected in (("github_pat_ABCDEFG", "18 文字、末尾は DEFG"), ("", "0 文字")):
+      with self.subTest(token=token), patch("dev_operator.__main__.getpass.getpass", return_value=token), patch("dev_operator.__main__.query", side_effect=ProjectError("offline")):
+        result, output, _ = self.invoke("github-token", "demo")
+        self.assertEqual(result, 1)
+        self.assertIn(expected, output)
+        self.assertNotIn("github_pat_ABCDEFG", output)
+
   def test_replacing_keeps_the_old_token_until_a_yes(self) -> None:
     access = Access(["me/one"], "")
     self.register("github_pat_old", access)

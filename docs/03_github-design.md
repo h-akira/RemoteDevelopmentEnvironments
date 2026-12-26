@@ -72,7 +72,7 @@ nginx は、自分のネットワーク `common-dev-github-proxy` に加えて�
 
 | 実行する場所 | コマンド | 動作 |
 |---|---|---|
-| VM | `dev-operator github-token <プロジェクト名>` | PAT の入力を受け、触れる非公開リポジトリと期限を GitHub に問い合わせて表示し、`y` と答えたときだけ保存する |
+| VM | `dev-operator github-token <プロジェクト名>` | PAT の入力を受け、受け取った文字数と末尾の4文字を表示する。触れる非公開リポジトリと期限を GitHub に問い合わせて表示し、`y` と答えたときだけ保存する |
 | VM | `dev-operator github-list [プロジェクト名]` | プロジェクトごとの PAT の状態（有効・無効・未登録）、期限、触れる非公開リポジトリを、その場で GitHub に問い合わせて表示する。PAT は表示しない |
 | ローカルの PC | `make github-token PROJECT=<プロジェクト名>` | 今の PAT の内容を表示し、項目を入力済みにした発行ページをブラウザで開き、SSH で `dev-operator github-token` を呼ぶ |
 | ローカルの PC | `make github-list` | SSH で `dev-operator github-list` を呼ぶ |

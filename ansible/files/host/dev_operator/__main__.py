@@ -213,6 +213,8 @@ class Application:
       replacing = self.github.token(project) is not None
     # Not locked while a person is typing.
     token = getpass.getpass("PAT を貼り付けて Enter（画面には表示されません）: ").strip()
+    # Pasting into a terminal can lose characters without any sign.
+    print(f"受け取った文字列: {len(token)} 文字、末尾は {token[-4:]}")
     # The token becomes a part of the nginx configuration, so nothing but these characters may pass.
     if not re.fullmatch(r"github_pat_[A-Za-z0-9_]+", token):
       raise ProjectError("fine-grained PAT（github_pat_ で始まる文字列）を貼り付けてください。何も変更していません。")
