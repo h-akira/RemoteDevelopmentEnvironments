@@ -146,9 +146,10 @@ def main() -> None:
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(identity)], check=True)
     (data / "keys").mkdir()
     (data / "keys/authorized_keys").write_text(identity.with_suffix(".pub").read_text())
+    (data / "claude-code").mkdir()
     certificates(data / "tls")
     access = github.GitHub(data)
-    app = Application(Registry(data), SmokeRuntime(data, data / "keys", IMAGE), lambda: None, github=access)
+    app = Application(Registry(data), SmokeRuntime(data, data / "keys", data / "claude-code", IMAGE), lambda: None, github=access)
 
     def operator(*args: str) -> None:
       assert operate(args, app) == 0, args

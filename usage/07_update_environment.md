@@ -6,6 +6,7 @@
 |---|---|---|
 | 開発コンテナのツール、zsh・vim・tmux の設定 | `ansible/files/container/` | このページの手順 |
 | `dev-operator` などホストの処理、ホストの設定の Ansible | `ansible/files/host/`、`ansible/tasks/` | このページの手順 1〜3 |
+| AI 向けの共通の指示 | `ansible/files/claude-code/CLAUDE.md` | このページの手順 2・3。稼働中の開発コンテナにも届き、AI は次に起動したときに読む |
 | SSH 公開鍵の追加と削除 | `ansible/files/authorized_keys` | [スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)（手順 2・3 だけ） |
 | Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |
 | VM の形状、OS イメージ、cloud-init（`bootstrap/`） | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |

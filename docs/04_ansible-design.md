@@ -33,6 +33,7 @@ flowchart LR
 | `site.yml`、`tasks/`、`requirements.txt` | 反映の手順と、Ansible のバージョン | 取得先の `/opt/common-dev-staging` から実行する |
 | `files/host/` | `dev-operator`、ホストのスクリプト、systemd のユニット、nginx の設定 | `/opt/common-dev/host/` |
 | `files/container/` | 共通イメージの定義 | `/opt/common-dev/container/` |
+| `files/claude-code/` | AI 向けの共通の指示 `CLAUDE.md` | `/etc/common-dev/claude-code/`。開発コンテナがこのディレクトリをマウントする |
 | `files/authorized_keys` | 接続する端末の公開鍵の一覧。Git に入れない | 下の「公開鍵の管理」 |
 
 ## cloud-init が置くもの
@@ -64,7 +65,7 @@ VM の作り直しまで変えられないので、最小限で汎用的な内�
 | 1 | 公開鍵の検証と配置。新規 VM の管理用 SSH は、ここが成功してから使える |
 | 2 | ホストのパッケージと Docker、`dev-operator` の Python パッケージ、メタデータへの通信の遮断 |
 | 3 | 共通イメージのビルド |
-| 4 | `/opt/common-dev` の切り替え、systemd のユニットと `dev-operator` のラッパー、`tailscaled` の有効化 |
+| 4 | `/opt/common-dev` の切り替え、systemd のユニットと `dev-operator` のラッパー、AI 向けの共通の指示、`tailscaled` の有効化 |
 | 5 | データボリュームのマウント |
 | 6 | GitHub 用の nginx の起動。ユニットか nginx の設定が変わったときは再起動する |
 | 7 | プロジェクトの起動 |

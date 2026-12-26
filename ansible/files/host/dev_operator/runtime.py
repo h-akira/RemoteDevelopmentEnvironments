@@ -19,12 +19,18 @@ PROJECT_MOUNTS = (
   ("claude", "/home/developer/.claude"),
   ("codex", "/home/developer/.codex"),
 )
+# Claude Code reads CLAUDE.md here by itself. Codex reads it through a link in ~/.codex.
+INSTRUCTIONS_TARGET = "/etc/claude-code"
+CODEX_LINK_TARGET = f"{INSTRUCTIONS_TARGET}/CLAUDE.md"
 
 
 class Runtime:
-  def __init__(self, root: Path, public_keys: Path, image: str = "common-dev-workspace:local") -> None:
+  def __init__(
+    self, root: Path, public_keys: Path, instructions: Path, image: str = "common-dev-workspace:local",
+  ) -> None:
     self.root = root
     self.public_keys = public_keys
+    self.instructions = instructions
     self.image = image
 
   @staticmethod
@@ -91,6 +97,19 @@ class Runtime:
       except FileExistsError:
         pass
 
+  @staticmethod
+  def check_codex_instructions(storage: Path) -> bool:
+    """Return whether the link exists, and refuse anything else in its place."""
+    link = storage / "codex" / "AGENTS.md"
+    if link.is_symlink() and os.readlink(link) == CODEX_LINK_TARGET:
+      return True
+    if link.is_symlink() or link.exists():
+      raise ProjectError(
+        f"~/.codex/AGENTS.md が、共通の指示 {CODEX_LINK_TARGET} へのリンクではありません。"
+        f"残したい内容を /workspace の AGENTS.md などに移し、ホストの {link} を消してから、やり直してください。"
+      )
+    return False
+
   def prepare_project(self, project: Project) -> tuple[Path, Path]:
     name = self.resource_name(project)
     assert project.id is not None
@@ -107,6 +126,9 @@ class Runtime:
       if is_root:
         os.chown(path, DEVELOPER_ID, DEVELOPER_ID, follow_symlinks=False)
     self.seed_codex_config(storage)
+    if not self.check_codex_instructions(storage):
+      # The target exists only inside the container.
+      (storage / "codex" / "AGENTS.md").symlink_to(CODEX_LINK_TARGET)
     key_folder = self.root / "ssh-host-keys" / project.id
     key_folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     key = key_folder / "ssh_host_ed25519_key"
@@ -135,6 +157,7 @@ class Runtime:
         "--publish", f"127.0.0.1:{port}:22", *mounts,
         "--mount", f"type=bind,source={self.public_keys},target=/run/dev-ssh/keys,readonly",
         "--mount", f"type=bind,source={key},target=/run/dev-ssh/ssh_host_ed25519_key,readonly",
+        "--mount", f"type=bind,source={self.instructions},target={INSTRUCTIONS_TARGET},readonly",
         self.image,
       )
     else:
@@ -168,8 +191,10 @@ class Runtime:
     container = self.inspect("container", project)
     if container is None:
       return
-    # Fail before removing anything when the replacement image is unavailable.
+    # Fail before removing anything when the replacement could not be created.
     self.docker("image", "inspect", self.image)
+    assert project.id is not None
+    self.check_codex_instructions(self.root / "projects" / project.id)
     running = container["State"]["Running"]
     if running:
       self.docker("stop", self.resource_name(project))

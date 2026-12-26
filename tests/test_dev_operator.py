@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -65,7 +66,7 @@ class OperatorTests(unittest.TestCase):
     return yaml.safe_load(self.registry_path.read_text())["projects"]
 
   def test_docker_runtime_limits_new_and_existing_containers(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("limited", id="aaaaaaaaaaaa", ssh_port=22001)
     existing = {"HostConfig": {"PortBindings": {"22/tcp": [{"HostIp": "127.0.0.1", "HostPort": "22001"}]}}, "State": {"Running": True}}
     for container, command in ((None, "create"), (existing, "update")):
@@ -77,7 +78,7 @@ class OperatorTests(unittest.TestCase):
 
   def test_new_container_mounts_the_public_key_directory_read_only(self):
     keys = self.root / "ssh-keys"
-    runtime = Runtime(self.root, keys)
+    runtime = Runtime(self.root, keys, self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     with patch.object(runtime, "prepare_project", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[None, {}]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
       runtime.start(project)
@@ -87,7 +88,7 @@ class OperatorTests(unittest.TestCase):
     self.assertFalse([argument for argument in arguments if "/run/dev-ssh/authorized_keys" in argument])
 
   def test_start_prepares_project_storage_and_preserves_codex_settings(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     storage = self.root / "projects" / project.id
     config = storage / "codex" / "config.toml"
@@ -101,8 +102,43 @@ class OperatorTests(unittest.TestCase):
       runtime.start(project)
     self.assertIn('model = "custom-model"', config.read_text())
 
+  def test_new_container_reads_the_shared_instructions(self) -> None:
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    link = self.root / "projects" / project.id / "codex" / "AGENTS.md"
+    # The second start finds the correct link.
+    for _ in range(2):
+      with patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
+        runtime.start(project)
+      arguments = next(call.args for call in docker.call_args_list if call.args[0] == "create")
+      # A directory, not the file, for the same reason as the public keys.
+      self.assertIn(f"type=bind,source={self.root / 'claude-code'},target=/etc/claude-code,readonly", arguments)
+      self.assertEqual(os.readlink(link), "/etc/claude-code/CLAUDE.md")
+
+  def test_another_codex_instruction_file_stops_before_any_change(self) -> None:
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
+    project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
+    link = self.root / "projects" / project.id / "codex" / "AGENTS.md"
+    link.parent.mkdir(parents=True)
+    running = {"State": {"Running": True}}
+    for kind in ("file", "other link"):
+      link.unlink(missing_ok=True)
+      if kind == "file":
+        link.write_text("mine")
+      else:
+        link.symlink_to("/workspace/AGENTS.md")
+      with self.subTest(kind=kind, action="create"), patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker") as docker:
+        with self.assertRaisesRegex(ProjectError, "AGENTS.md"):
+          runtime.start(project)
+        docker.assert_not_called()
+      with self.subTest(kind=kind, action="recreate"), patch.object(runtime, "inspect", return_value=running), patch.object(runtime, "docker") as docker:
+        with self.assertRaisesRegex(ProjectError, "AGENTS.md"):
+          runtime.recreate(project)
+        docker.assert_called_once_with("image", "inspect", runtime.image)
+      self.assertEqual(link.read_text() if kind == "file" else os.readlink(link), "mine" if kind == "file" else "/workspace/AGENTS.md")
+
   def test_start_refuses_symlink_as_project_storage(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     storage = self.root / "projects" / project.id
     storage.mkdir(parents=True)
@@ -115,7 +151,7 @@ class OperatorTests(unittest.TestCase):
     self.assertEqual(list(other_project.iterdir()), [])
 
   def test_restart_uses_existing_container_mounts(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     storage = self.root / "projects" / project.id
     storage.mkdir(parents=True)
@@ -130,7 +166,7 @@ class OperatorTests(unittest.TestCase):
     self.assertFalse((storage / "workspace").exists())
 
   def test_recreate_replaces_container_and_keeps_running_state(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     for running in (True, False):
       with self.subTest(running=running), patch.object(runtime, "inspect", return_value={"State": {"Running": running}}), patch.object(runtime, "docker") as docker, patch.object(runtime, "start") as start:
@@ -144,14 +180,14 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(start.call_count, int(running))
 
   def test_recreate_keeps_container_when_image_is_missing(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     project = Project("sample", id="aaaaaaaaaaaa", ssh_port=22001)
     with patch.object(runtime, "inspect", return_value={"State": {"Running": True}}), patch.object(runtime, "docker", side_effect=ProjectError("no image")) as docker, self.assertRaises(ProjectError):
       runtime.recreate(project)
     docker.assert_called_once_with("image", "inspect", runtime.image)
 
   def test_recreate_without_container_does_nothing(self):
-    runtime = Runtime(self.root, self.root / "authorized_keys")
+    runtime = Runtime(self.root, self.root / "ssh-keys", self.root / "claude-code")
     with patch.object(runtime, "inspect", return_value=None), patch.object(runtime, "docker") as docker:
       runtime.recreate(Project("sample", id="aaaaaaaaaaaa", ssh_port=22001))
     docker.assert_not_called()

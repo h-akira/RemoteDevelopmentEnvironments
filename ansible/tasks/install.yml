@@ -26,6 +26,25 @@
   when: source_diff.rc != 0
   changed_when: true
 
+# Containers mount this directory. It is outside /opt/common-dev, which is replaced as a whole:
+# a running container would keep showing the old directory.
+- name: Create the directory of the instructions for the AI agents
+  ansible.builtin.file:
+    path: /etc/common-dev/claude-code
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the instructions for the AI agents
+  ansible.builtin.copy:
+    src: "{{ install_dir }}/claude-code/CLAUDE.md"
+    dest: /etc/common-dev/claude-code/CLAUDE.md
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Create the Docker drop-in directory
   ansible.builtin.file:
     path: /etc/systemd/system/docker.service.d

@@ -43,9 +43,12 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
   public_keys = data / "ssh-keys"
   public_keys.mkdir()
   (public_keys / "authorized_keys").write_text(identity.with_suffix(".pub").read_text())
+  instructions = data / "claude-code"
+  instructions.mkdir()
+  (instructions / "CLAUDE.md").write_text((root / "ansible/files/claude-code/CLAUDE.md").read_text())
   tag = f"common-dev-ssh-smoke:{uuid.uuid4().hex[:12]}"
   registry = Registry(data)
-  runtime = SmokeRuntime(data, public_keys, tag)
+  runtime = SmokeRuntime(data, public_keys, instructions, tag)
   app = Application(registry, runtime, lambda: None)
 
   def cli(*args):
@@ -100,6 +103,16 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
       assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (2**31, 2**31, 750000000, 512)
     assert ssh(first, 'printf "%s" "$CLAUDE_CONFIG_DIR"') == "/home/developer/.claude"
     assert ssh(first, "cat ~/.codex/config.toml") == 'cli_auth_credentials_store = "file"'
+    # Both agents read the shared instructions, which nobody can change from inside.
+    shared = (instructions / "CLAUDE.md").read_text().strip()
+    assert ssh(first, "cat /etc/claude-code/CLAUDE.md") == shared
+    assert ssh(first, "cat ~/.codex/AGENTS.md") == shared
+    assert ssh(first, "sudo -n touch /etc/claude-code/x 2>/dev/null || echo refused") == "refused"
+    assert "作り直しても残るのは" in ssh(first, "cd /workspace && ~/.local/bin/codex debug prompt-input hello")
+    # Ansible replaces the file. A running container shows the new one.
+    (instructions / "new").write_text("replaced")
+    (instructions / "new").replace(instructions / "CLAUDE.md")
+    assert ssh(first, "cat ~/.codex/AGENTS.md") == "replaced"
     ssh(first, '''set -e
       mkdir -p ~/.claude/projects ~/.codex/sessions
       echo claude-history > ~/.claude/projects/fixture.jsonl
@@ -156,7 +169,7 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     assert (storage / "codex" / "auth.json").read_text().strip() == "codex-auth-fixture"
     assert runtime.inspect("container", first) is None
     assert runtime.inspect("network", first) is None
-    print("コンテナ2件の SSH、sudo、プロジェクト分離、停止・再開、再作成後の開発データとツール状態の保持、標準ツールとシェル設定を確認しました。")
+    print("コンテナ2件の SSH、sudo、プロジェクト分離、停止・再開、再作成後の開発データとツール状態の保持、標準ツールとシェル設定、AI 向けの共通の指示を確認しました。")
   finally:
     for project in registry.load().values():
       runtime.delete(project)

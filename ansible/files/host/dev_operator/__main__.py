@@ -17,8 +17,9 @@ from .tailnet import Tailnet
 
 DATA = Path("/srv/dev-data")
 DEVICE = Path("/dev/oracleoci/oraclevdb")
-# Containers mount this directory, not the file: Ansible replaces the file, and a mounted file would stay old.
+# Containers mount these directories, not the files: Ansible replaces the files, and a mounted file would stay old.
 PUBLIC_KEYS = Path("/etc/common-dev/ssh-keys")
+INSTRUCTIONS = Path("/etc/common-dev/claude-code")
 UPDATE_SCRIPT = "/usr/local/sbin/common-dev-apply"
 
 
@@ -289,7 +290,7 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   update_parser = commands.add_parser("update", help="配布元から取得し、ホストの処理と共通イメージを更新します。")
   update_parser.add_argument("--no-cache", action="store_true", help="キャッシュを使わず、ツールも最新版で作り直します。")
   args = parser.parse_args(argv)
-  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEYS), check_data_mount, Tailnet(), GitHub(DATA))
+  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEYS, INSTRUCTIONS), check_data_mount, Tailnet(), GitHub(DATA))
   try:
     if args.command == "update":
       update(no_cache=args.no_cache)
