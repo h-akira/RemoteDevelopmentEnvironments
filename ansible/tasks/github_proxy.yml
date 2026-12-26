@@ -1,0 +1,21 @@
+---
+- name: Install the unit and the nginx configuration
+  ansible.builtin.copy:
+    src: "{{ install_dir }}/host/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: dev-github-proxy.service, dest: /etc/systemd/system/dev-github-proxy.service}
+    - {src: github-proxy.conf, dest: /etc/common-dev/github-proxy.conf}
+  register: github_proxy
+
+# The image version is in the unit, and the container mounts the configuration file.
+- name: Enable and start the GitHub proxy  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    name: dev-github-proxy.service
+    daemon_reload: "{{ github_proxy is changed }}"
+    enabled: true
+    state: "{{ 'restarted' if github_proxy is changed else 'started' }}"

@@ -28,9 +28,17 @@
       ansible.builtin.import_tasks: tasks/install.yml
       tags: [install]
 
-    - name: Mount the data volume and start the projects
+    - name: Mount the data volume
       ansible.builtin.import_tasks: tasks/data_volume.yml
       tags: [data_volume]
+
+    - name: Run the GitHub proxy
+      ansible.builtin.import_tasks: tasks/github_proxy.yml
+      tags: [github_proxy]
+
+    - name: Start the projects
+      ansible.builtin.import_tasks: tasks/projects.yml
+      tags: [projects]
 
     # Last, because it can replace the running ansible-core.
     - name: Set the versions of Ansible and the OCI SDK

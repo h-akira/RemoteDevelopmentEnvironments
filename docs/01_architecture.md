@@ -66,13 +66,17 @@ flowchart LR
 - 許可は Tailscale の管理画面のポリシーで絞る。自分の端末から `tag:dev-vm` の TCP 22 と `22001`〜`22999` だけを許可し、`tag:dev-vm` からはどこへも許可しない。
 - 自宅の `/32` からの TCP 22 の許可は、閉じずに恒久的に残す。自宅からは常に SSH で入り、Tailscale は外出先からの例外的な接続にだけ使う（[ADR 008](adr/008_keep-home-ssh-and-use-tailscale-outside.md)）。
 
+### 開発コンテナから GitHub への接続
+
+`git` と `gh` は、VM に1つ置く nginx を通って GitHub につながる。nginx が、接続元のプロジェクトのトークンを付ける。トークンは開発コンテナに置かない。 [GitHub 設計](03_github-design.md)
+
 ## プロジェクト管理
 
 開発コンテナは、公式の `ubuntu:24.04` を元にした共通イメージを使う。定義は `ansible/files/container/`、VM で動く管理処理（`dev-operator` など）は `ansible/files/host/` に置く。
 
 | 分類 | イメージに含むもの |
 |---|---|
-| 接続と基本操作 | `openssh-server`、Git、`sudo`、VS Code Remote - SSH に必要なツール |
+| 接続と基本操作 | `openssh-server`、Git、`gh`、`sudo`、VS Code Remote - SSH に必要なツール |
 | 開発ツール | Node.js 26、Python 3、Claude Code、Codex |
 | シェルと端末 | zsh（ログインシェル）、tmux、vim |
 
@@ -89,7 +93,8 @@ flowchart LR
 | `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
 | `dev-operator update` | バケットから取得し、Ansible で共通イメージとホストの設定を更新する。稼働中のコンテナはそのまま動く |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
-| `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。作業データ、開発ツールの状態、バックアップは保持する |
+| `dev-operator github-token <名前>` / `github-list` | プロジェクトが使う GitHub のトークンを登録する、確かめる。[GitHub 設計](03_github-design.md) |
+| `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。保存した GitHub のトークンも消す。作業データ、開発ツールの状態、バックアップは保持する |
 
 `start` と `stop` は稼働状態だけを操作する。
 
@@ -108,18 +113,19 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 | `/srv/dev-data/projects/<ランダムID>/claude/` | `/home/developer/.claude` にマウントする Claude Code の履歴、設定、認証情報 |
 | `/srv/dev-data/projects/<ランダムID>/codex/` | `/home/developer/.codex` にマウントする Codex の履歴、設定、認証情報 |
 | `/srv/dev-data/ssh-host-keys/<ランダムID>/` | 開発コンテナの SSH ホスト鍵 |
+| `/srv/dev-data/github/` | プロジェクトごとの GitHub のトークン。[GitHub 設計](03_github-design.md) |
 | `/srv/dev-data/projects.yaml` | プロジェクト名、ID、SSH ポート、一括起動の対象、削除済みのレコード |
 
-`/srv/dev-data` はブートから独立した 1 個の OCI ブロックボリュームとする。プロジェクトの親ディレクトリはホストが管理し、各コンテナは自分の3つの子ディレクトリを個別に bind mount する。SSH セッションでは `CLAUDE_CONFIG_DIR` を Claude Code のマウント先に設定し、Codex の初期設定では認証情報をファイルに保存する。共有ボリュームの日次バックアップには開発ツールの履歴と認証情報も含まれる。データが破損した場合は別のボリュームへ復元し、必要なディレクトリを取り出す。
+`/srv/dev-data` はブートから独立した 1 個の OCI ブロックボリュームとする。プロジェクトの親ディレクトリはホストが管理し、各コンテナは自分の3つの子ディレクトリを個別に bind mount する。SSH セッションでは `CLAUDE_CONFIG_DIR` を Claude Code のマウント先に設定し、Codex の初期設定では認証情報をファイルに保存する。共有ボリュームの日次バックアップには、開発ツールの履歴と認証情報、GitHub のトークンも含まれる。データが破損した場合は別のボリュームへ復元し、必要なディレクトリを取り出す。
 
 ### VM の起動と再作成
 
-- **停止した VM を起動する場合**。systemd は Docker と `/srv/dev-data` のマウントを待ち、`dev-operator start --all` で対象コンテナを起動する。
+- **停止した VM を起動する場合**。systemd は Docker と `/srv/dev-data` のマウントを待ち、GitHub 用の nginx を起動してから、`dev-operator start --all` で対象コンテナを起動する。
 - **VM を作り直す場合**。データボリュームと同じ可用性ドメインに VM を作り、ホストの設定と必要なイメージを定義から再現する。同じデータボリュームを付け直し、同じ規則でサービスを起動する。開発コンテナと専用ネットワークは、対象プロジェクトを起動する際に保存した ID と SSH ポートを使って復元する。Tailscale の参加状態はブートボリュームにあるので、人がもう一度 `tailscale up` で参加させ、`dev-operator start --all` で SSH ポートを公開し直す。
 
 `dev-data.service` は OCI の固定デバイスパス `/dev/oracleoci/oraclevdb` に接続されたボリュームを `/srv/dev-data` にマウントする。初回の構築で明示的に許可されている場合に限り、対象が空であることを確認して ext4 で初期化する。初回のマウント成功後はホスト側の初期化許可を解除する。所定のボリュームを確認できない場合はサービスの起動を中断し、原因を記録する。
 
-正常停止時は systemd が開発コンテナを停止してから `/srv/dev-data` をアンマウントする。VM の削除や置き換えに伴うボリューム切り離しは、アンマウントを確認し、VM を正常停止してから行う。
+正常停止時は systemd が開発コンテナと GitHub 用の nginx を停止してから `/srv/dev-data` をアンマウントする。VM の削除や置き換えに伴うボリューム切り離しは、アンマウントを確認し、VM を正常停止してから行う。
 
 ## Terraform の管理範囲
 

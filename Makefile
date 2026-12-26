@@ -1,7 +1,8 @@
-.PHONY: sync stateful-plan stateful-apply plan apply destroy outputs
+.PHONY: sync stateful-plan stateful-apply plan apply destroy outputs github-token github-list
 
 PYTHON ?= python3
 SOURCE_BUCKET ?= bucket-rde-source
+SSH_HOST ?= oci-dev
 
 # Put the files the VM fetches into the bucket as they are. The bucket becomes a copy of them:
 # objects that are no longer here are deleted (the bucket keeps earlier versions). Without the
@@ -31,3 +32,19 @@ destroy:
 
 outputs:
 	$(PYTHON) scripts/resource_manager.py outputs
+
+# The form of GitHub cannot take the repositories from the URL, so a person selects them. It ignores
+# expires_in=366 and falls back to 30 days, although its documentation allows 366.
+TOKEN_FORM = https://github.com/settings/personal-access-tokens/new?name=rde-$(PROJECT)-$(shell date +%y%m%d)&expires_in=365&contents=write&pull_requests=write
+
+# Register the GitHub token of a project. The token goes from the keyboard to the VM over SSH.
+github-token:
+	@test -n "$(PROJECT)" || { echo "make github-token PROJECT=<プロジェクト名> と指定してください。" >&2; exit 1; }
+	@echo "登録済みの PAT:"
+	@ssh $(SSH_HOST) dev-operator github-list $(PROJECT)
+	@echo "ブラウザで PAT の発行ページを開きます。Only select repositories でリポジトリを選び、Generate token を押してください。"
+	@$(PYTHON) -m webbrowser "$(TOKEN_FORM)" > /dev/null
+	@ssh -t $(SSH_HOST) dev-operator github-token $(PROJECT)
+
+github-list:
+	@ssh $(SSH_HOST) dev-operator github-list

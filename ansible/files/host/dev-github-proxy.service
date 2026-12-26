@@ -1,0 +1,30 @@
+[Unit]
+Description=nginx that adds the GitHub token of each development project
+Requires=docker.service dev-data.service
+After=docker.service dev-data.service
+Before=dev-projects.service
+
+# No Docker restart policy: Docker would start the container before the data volume is mounted.
+[Service]
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=600
+ExecStartPre=/usr/bin/install -d -m 0700 /srv/dev-data/github
+ExecStartPre=/usr/bin/touch /srv/dev-data/github/basic.conf /srv/dev-data/github/bearer.conf
+ExecStartPre=-/usr/bin/docker rm --force common-dev-github-proxy
+ExecStartPre=/bin/sh -c 'docker network inspect common-dev-github-proxy > /dev/null 2>&1 || docker network create common-dev-github-proxy'
+# nginx joins the network of every project. The priority keeps its way out on its own network, and
+# without forwarding it cannot carry traffic between the projects.
+ExecStart=/usr/bin/docker run --rm --name common-dev-github-proxy --network name=common-dev-github-proxy,gw-priority=1 \
+  --sysctl net.ipv4.ip_forward=0 --memory 128m --pids-limit 64 \
+  --mount type=bind,source=/etc/common-dev/github-proxy.conf,target=/etc/nginx/nginx.conf,readonly \
+  --mount type=bind,source=/srv/dev-data/github,target=/etc/nginx/github,readonly \
+  nginx:1.30.9-alpine
+# The first start pulls the image. Wait for the container, but fail at once when docker run is gone.
+ExecStartPost=/bin/sh -c 'until docker exec common-dev-github-proxy true 2> /dev/null; do kill -0 $$MAINPID || exit 1; sleep 1; done'
+# --rm drops the networks of the previous container.
+ExecStartPost=/bin/sh -c 'for network in $$(docker network ls --quiet --filter label=io.common-development.project-id); do docker network connect --alias github-proxy $$network common-dev-github-proxy || :; done'
+ExecStop=/usr/bin/docker stop common-dev-github-proxy
+
+[Install]
+WantedBy=multi-user.target

@@ -10,11 +10,11 @@
 
 ターミナルだけで作業する場合は、ローカルで `ssh sample-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
 
-作業ファイルは `/workspace` に置きます。[Git を使う場合](05_forgejo.md)も、作業ツリーを `/workspace` 配下に置きます。
+作業ファイルは `/workspace` に置きます。[GitHub を使う場合](05_github.md)も、作業ツリーを `/workspace` 配下に置きます。
 
 ## 最初から使えるツール
 
-Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Git、vim、tmux が入っています。ログインシェルは zsh です。
+Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Git、`gh`、vim、tmux が入っています。ログインシェルは zsh です。
 
 | 対象 | 設定の概要 |
 |---|---|

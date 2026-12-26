@@ -8,7 +8,7 @@ from .registry import ProjectError
 
 
 class Tailnet:
-  """Publish project SSH ports inside the tailnet with `tailscale serve`."""
+  """Publish loopback ports of the host inside the tailnet with `tailscale serve`."""
 
   def __init__(self, command: str = "tailscale") -> None:
     self.command = command
@@ -32,7 +32,7 @@ class Tailnet:
       raise ProjectError(f"tailscale serve に失敗しました。{result.stderr.strip()}")
 
   def publish(self, port: int) -> None:
-    # The container sshd listens only on the host loopback; serve keeps it inside the tailnet.
+    # The services listen only on the host loopback; serve keeps them inside the tailnet.
     self.serve("--bg", f"--tcp={port}", f"tcp://127.0.0.1:{port}")
 
   def unpublish(self, port: int) -> None:

@@ -5,7 +5,12 @@ FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       bash ca-certificates curl git gzip less libatomic1 libc6 libstdc++6 locales openssh-server \
-      procps python3 python3-pip python3-venv sudo tar tmux vim zsh \
+      procps python3 python3-pip python3-venv socat sudo tar tmux vim zsh \
+    && curl -fsSL -o /etc/apt/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+      > /etc/apt/sources.list.d/github-cli.list \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gh \
     && apt-get clean \
     && locale-gen en_US.UTF-8 ja_JP.UTF-8 \
     && useradd --create-home --uid 10001 --user-group --shell /usr/bin/zsh developer \
@@ -64,6 +69,9 @@ RUN curl -fsSL -o /tmp/claude-install.sh https://claude.ai/install.sh \
     && claude --version \
     && codex --version \
     && rm -rf ~/.claude ~/.claude.json ~/.codex
+
+# gh sends its requests as plain HTTP to this socket, which container-entrypoint connects to the GitHub proxy.
+RUN gh config set http_unix_socket /run/github-proxy.sock
 
 USER root
 # System-wide defaults leave ~/.gitconfig to each developer.

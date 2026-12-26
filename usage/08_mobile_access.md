@@ -7,6 +7,7 @@
 | Claude Code に指示する | Claude アプリの Remote Control を使う（tailnet は不要） |
 | Codex に指示する、コマンドを打つ | Termius で開発コンテナに SSH して、tmux に入る |
 | 作業中のファイルを見る | Termius の SFTP で開発コンテナの `/workspace` を開く |
+| push 済みのファイルや PR の差分を見る | ブラウザか GitHub アプリで GitHub を開く（tailnet は不要） |
 
 ```mermaid
 flowchart LR
@@ -50,14 +51,14 @@ sudo tailscale up --advertise-tags=tag:dev-vm --hostname=oci-dev
 
 表示された URL をブラウザで開き、ポリシーを設定したアカウントでログインします。タグ付きで参加した端末は、ログインの期限が切れません。`--ssh` は付けません。付けると、tailnet からの SSH を Tailscale が引き受けて、今の鍵の認証を通らなくなります。
 
-参加できたら、起動中のプロジェクトの SSH ポートを tailnet に公開します。
+参加できたら、プロジェクトの SSH ポートを tailnet に公開します。
 
 ```sh
 dev-operator start --all
 sudo tailscale serve status
 ```
 
-`tcp://127.0.0.1:22001` のような行が、プロジェクトごとに表示されれば公開できています。以後は `dev-operator create` と `start` が自動で公開し、`delete` で公開をやめます。tailnet に参加していないときは何もしません。手動で起動したプロジェクト（`autostart` が `off`）は、`dev-operator start <プロジェクト名>` で公開されます。 [tailscale serve](https://tailscale.com/kb/1242/tailscale-serve)
+`tcp://127.0.0.1:22001` のような行がプロジェクトごとに表示されれば公開できています。以後は `dev-operator create` と `start` が自動で公開し、`delete` で公開をやめます。tailnet に参加していないときは何もしません。手動で起動したプロジェクト（`autostart` が `off`）は、`dev-operator start <プロジェクト名>` で公開されます。 [tailscale serve](https://tailscale.com/kb/1242/tailscale-serve)
 
 ## 2. スマホを準備する（初回だけ）
 
@@ -116,7 +117,9 @@ codex
 
 プロジェクトのホストの「︙」メニューから「Connect via SFTP」を選び、`/workspace` を開きます。フォルダをたどって、ファイルを確かめられます。 [Termius の SFTP](https://docs.termius.com/organize-and-connect-to-hosts/managing-files-with-sftp)
 
-push 済みのファイルや PR の差分は、Forgejo を導入したあと、スマホのブラウザで見る予定です。
+### push 済みのファイルや PR の差分を見る
+
+スマホのブラウザか GitHub アプリで、対象のリポジトリの PR を開きます。Tailscale は要りません。開発コンテナから push する準備は、[開発コンテナで GitHub を使う](05_github.md)にあります。
 
 ## 自宅からの接続は変わらない
 

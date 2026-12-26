@@ -1,7 +1,8 @@
 [Unit]
 Description=Start OCI development projects
 Requires=docker.service dev-data.service
-After=docker.service dev-data.service
+Wants=dev-github-proxy.service
+After=docker.service dev-data.service dev-github-proxy.service
 
 [Service]
 Type=oneshot

@@ -13,6 +13,7 @@
 | コンテナを作り直す | `dev-operator recreate <プロジェクト名>` または `--all` |
 | 共通イメージとホストの処理を更新 | `dev-operator update`（[手順](07_update_environment.md)） |
 | 一括起動の対象を設定 | `dev-operator autostart <プロジェクト名> on` または `off` |
+| GitHub のトークンを確かめる | `dev-operator github-list`（[登録の手順](05_github.md)） |
 | 削除 | `dev-operator delete <プロジェクト名>` |
 
 ## プロジェクトを作る
@@ -118,4 +119,4 @@ dev-operator list
 dev-operator delete sample-project
 ```
 
-コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データ、Claude Code と Codex の履歴・設定・認証情報、バックアップは残ります。別のプロジェクトを作成するときは新しい名前を指定します。不要になった接続名は、ローカルの `~/.ssh/config` から該当する `Host` 項目を整理できます。
+コンテナと専用ネットワークが削除され、マスター YAML のレコードが削除済みとして記録されます。作業データ、Claude Code と Codex の履歴・設定・認証情報、バックアップは残ります。VM に登録した GitHub のトークンは消えます。GitHub 側では有効なままなので、[設定ページで削除](05_github.md#pat-を変えるやめる)します。別のプロジェクトを作成するときは新しい名前を指定します。不要になった接続名は、ローカルの `~/.ssh/config` から該当する `Host` 項目を整理できます。

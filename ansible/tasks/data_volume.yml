@@ -49,9 +49,3 @@
     owner: root
     group: root
     mode: "0644"
-
-- name: Enable and start the development projects
-  ansible.builtin.systemd_service:
-    name: dev-projects.service
-    enabled: true
-    state: started
