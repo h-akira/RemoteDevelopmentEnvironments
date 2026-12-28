@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.OriginalReq.URL.Path | base | html}}</title>
+<link rel="stylesheet" href="/_viewer/style.css">
+</head>
+<body>
+<nav><a href="./">一覧へ</a> <a href="?raw=1">原文</a></nav>
+<main>
+{{readFile .OriginalReq.URL.Path | markdown}}
+</main>
+<script src="/_viewer/markdown.js"></script>
+</body>
+</html>

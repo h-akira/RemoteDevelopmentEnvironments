@@ -63,8 +63,36 @@ flowchart LR
 - SSH の認証は Tailscale SSH を使わず、今の `sshd` と鍵のままにする。tailnet に入れても、鍵がなければログインできない。
 - `dev-operator` は、tailnet に参加済みのときだけ、プロジェクトを起動するたびにその SSH ポートを `tailscale serve --tcp` で tailnet の中に公開し、削除するときに公開をやめる。公開できなくてもプロジェクトは起動し、警告だけを出す。
 - 開発コンテナから tailnet（`100.64.0.0/10`）への通信は、ホストの `raw` テーブルの PREROUTING で捨てる。tailscaled は起動のたびに FORWARD の先頭へ自分の許可ルールを入れるため、経路を決める前の段階で止める。
-- 許可は Tailscale の管理画面のポリシーで絞る。自分の端末から `tag:dev-vm` の TCP 22 と `22001`〜`22999` だけを許可し、`tag:dev-vm` からはどこへも許可しない。
+- 許可は Tailscale の管理画面のポリシーで絞る。自分の端末から `tag:dev-vm` の TCP 22 と `22001`〜`22999` と `23000` だけを許可し、`tag:dev-vm` からはどこへも許可しない。
 - 自宅の `/32` からの TCP 22 の許可は、閉じずに恒久的に残す。自宅からは常に SSH で入り、Tailscale は外出先からの例外的な接続にだけ使う（[ADR 008](adr/008_keep-home-ssh-and-use-tailscale-outside.md)）。
+
+### ファイルをブラウザで見る（Caddy）
+
+スマホのブラウザで `http://oci-dev:23000/` を開くと、プロジェクトの一覧が出る。フォルダをたどって、`/workspace` の Markdown、HTML、画像、ソースコードを見られる。VM に1つ置く Caddy のコンテナ `common-dev-viewer` が配る（[ADR 013](adr/013_show-files-with-one-caddy.md)）。
+
+```mermaid
+flowchart LR
+  PHONE["スマホのブラウザ"]
+  subgraph VM["OCI VM"]
+    TS["tailscaled"]
+    CADDY["common-dev-viewer<br/>127.0.0.1:23000"]
+    WA["プロジェクト A の workspace"]
+    WB["プロジェクト B の workspace"]
+  end
+  PHONE -->|"tailnet"| TS
+  TS -->|"tailscale serve --tcp=23000"| CADDY
+  CADDY -->|"読み取り専用"| WA
+  CADDY -->|"読み取り専用"| WB
+```
+
+- 操作は「マスター YAML を読んで、コンテナを作り直す」の1つだけである。削除済み以外の全プロジェクトの `workspace` を、`/srv/<プロジェクト名>` にマウントする。停止中のプロジェクトのファイルも見られる。
+- 作り直すのは、`dev-operator create`、`delete`、`start --all`、`viewer` と、Ansible の反映のときである。プロジェクトの操作の中で失敗したときは、警告だけを出し、プロジェクトの操作は続ける。
+- マウントするのは `workspace` だけで、隣にある Claude Code と Codex の認証情報はコンテナに入れない。
+- 開発コンテナとは別の Docker ネットワークに置く。開発コンテナからは届かない。
+- `.` で始まる名前のファイルとフォルダは見せない。
+- 配るファイルに `Content-Security-Policy` を付け、ページの中の JavaScript が、ほかのファイルを読むことや外部と通信することを止める。インターネットの画像や JavaScript を読み込む HTML は、その部分が表示されない。
+- ログインの画面は無い。見られる端末は、Tailscale の管理画面のポリシーで絞る。
+- コンテナは、Docker の起動では自動で起動しない。データボリュームのマウントより前に起動しないためである。VM の起動時は `dev-projects.service` が作り直し、停止時は、ボリュームをアンマウントする前に消す。
 
 ### 開発コンテナから GitHub への接続
 
@@ -93,6 +121,7 @@ flowchart LR
 | `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
 | `dev-operator update` | バケットから取得し、Ansible で共通イメージとホストの設定を更新する。稼働中のコンテナはそのまま動く |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
+| `dev-operator viewer` | ファイルをブラウザで見るための Caddy を、今のマスター YAML で作り直す |
 | `dev-operator github-token <名前>` / `github-list` | プロジェクトが使う GitHub のトークンを登録する、確かめる。[GitHub 設計](03_github-design.md) |
 | `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。保存した GitHub のトークンも消す。作業データ、開発ツールの状態、バックアップは保持する |
 

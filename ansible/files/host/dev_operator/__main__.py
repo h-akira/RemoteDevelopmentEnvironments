@@ -14,12 +14,14 @@ from .github import Access, GitHub, query
 from .registry import FIRST_PORT, LAST_PORT, Project, ProjectError, Registry, validate_name
 from .runtime import Runtime
 from .tailnet import Tailnet
+from .viewer import Viewer
 
 DATA = Path("/srv/dev-data")
 DEVICE = Path("/dev/oracleoci/oraclevdb")
 # Containers mount these directories, not the files: Ansible replaces the files, and a mounted file would stay old.
 PUBLIC_KEYS = Path("/etc/common-dev/ssh-keys")
 INSTRUCTIONS = Path("/etc/common-dev/claude-code")
+VIEWER_CONFIG = Path("/etc/common-dev/viewer")
 UPDATE_SCRIPT = "/usr/local/sbin/common-dev-apply"
 
 
@@ -43,13 +45,14 @@ def update(*, no_cache: bool) -> None:
 class Application:
   def __init__(
     self, registry: Registry, runtime: Runtime, check_mount: Callable[[], None], tailnet: Tailnet | None = None,
-    github: GitHub | None = None,
+    github: GitHub | None = None, viewer: Viewer | None = None,
   ) -> None:
     self.registry = registry
     self.runtime = runtime
     self.check_mount = check_mount
     self.tailnet = tailnet
     self.github = github
+    self.viewer = viewer
 
   def allocate(self, project: Project, projects: dict[str, Project]) -> Project:
     identity = project.id
@@ -99,13 +102,13 @@ class Application:
         project = projects.get(name, Project(name))
         if project.deleted:
           raise ProjectError(f"プロジェクト {name} は削除済みです。別の名前を指定してください。")
-        self.start(projects, [project], show_ssh=True)
+        self.start(projects, [project], show_ssh=True, rebuild_viewer=True)
       elif args.command == "start":
         targets = (
           [item for item in projects.values() if item.autostart and not item.deleted]
           if args.all else [self.get(projects, args.name)]
         )
-        self.start(projects, targets, show_ssh=not args.all)
+        self.start(projects, targets, show_ssh=not args.all, rebuild_viewer=args.all)
       elif args.command == "stop":
         targets = (
           [item for item in projects.values() if not item.deleted]
@@ -122,6 +125,8 @@ class Application:
         project = self.get(projects, args.name)
         projects[project.name] = replace(project, autostart=args.enabled == "on")
         self.registry.save(projects)
+      elif args.command == "viewer":
+        self.rebuild_viewer(projects)
       else:
         project = self.get(projects, args.name, include_deleted=True)
         if not project.deleted:
@@ -131,8 +136,9 @@ class Application:
           self.unpublish(project)
           projects[project.name] = replace(project, deleted=True, autostart=False)
           self.registry.save(projects)
+          self.try_rebuild_viewer(projects)
 
-  def start(self, projects: dict[str, Project], selected: list[Project], *, show_ssh: bool) -> None:
+  def start(self, projects: dict[str, Project], selected: list[Project], *, show_ssh: bool, rebuild_viewer: bool) -> None:
     targets = []
     changed = False
     for project in selected:
@@ -150,12 +156,33 @@ class Application:
         self.publish(project.name, project.ssh_port)
       self.connect_github(project)
 
-    self.for_each(start_one, targets)
+    try:
+      self.for_each(start_one, targets)
+    finally:
+      if rebuild_viewer:
+        self.try_rebuild_viewer(projects)
     if show_ssh:
       for target in targets:
         self.ssh_config(target)
         if published:
           print(f"# tailnet: ホストの tailnet 名のポート {target.ssh_port} でも、このコンテナに直接接続できます。")
+          if self.viewer is not None:
+            print(f"# ブラウザ: http://<ホストの tailnet 名>:{self.viewer.port}/{target.name}/ で、/workspace のファイルを見られます。")
+
+  def rebuild_viewer(self, projects: dict[str, Project]) -> None:
+    """The only operation on the viewer: it always follows the registry."""
+    if self.viewer is None:
+      return
+    self.viewer.rebuild(projects.values())
+    if self.tailnet is not None and self.tailnet.is_ready():
+      self.tailnet.publish(self.viewer.port)
+
+  def try_rebuild_viewer(self, projects: dict[str, Project]) -> None:
+    # The projects are usable without the viewer, so a failure must not stop them.
+    try:
+      self.rebuild_viewer(projects)
+    except (ProjectError, OSError) as error:
+      print(f"警告: ファイルをブラウザで見るための Caddy を作り直せませんでした。{error}", file=sys.stderr)
 
   def recreate(self, project: Project) -> None:
     self.runtime.recreate(project)
@@ -287,10 +314,11 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   token.add_argument("name", metavar="プロジェクト名")
   token_list = commands.add_parser("github-list", help="登録済みの PAT の状態、期限、リポジトリを表示します。")
   token_list.add_argument("name", nargs="?", metavar="プロジェクト名")
+  commands.add_parser("viewer", help="ファイルをブラウザで見るための Caddy を、今のプロジェクトの一覧で作り直します。")
   update_parser = commands.add_parser("update", help="配布元から取得し、ホストの処理と共通イメージを更新します。")
   update_parser.add_argument("--no-cache", action="store_true", help="キャッシュを使わず、ツールも最新版で作り直します。")
   args = parser.parse_args(argv)
-  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEYS, INSTRUCTIONS), check_data_mount, Tailnet(), GitHub(DATA))
+  app = app or Application(Registry(DATA), Runtime(DATA, PUBLIC_KEYS, INSTRUCTIONS), check_data_mount, Tailnet(), GitHub(DATA), Viewer(DATA, VIEWER_CONFIG))
   try:
     if args.command == "update":
       update(no_cache=args.no_cache)

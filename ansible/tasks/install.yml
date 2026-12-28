@@ -45,6 +45,34 @@
     group: root
     mode: "0644"
 
+- name: Create the directory of the viewer
+  ansible.builtin.file:
+    path: /etc/common-dev/viewer
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the configuration and the pages of the viewer
+  ansible.builtin.copy:
+    src: "{{ install_dir }}/viewer/{{ item }}"
+    dest: "/etc/common-dev/viewer/{{ item }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [Caddyfile, markdown.html, markdown.js, style.css]
+
+# About 3 MB, so it is not kept in the repository.
+- name: Download Mermaid for the viewer
+  ansible.builtin.get_url:
+    url: https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js
+    checksum: sha256:bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5
+    dest: /etc/common-dev/viewer/mermaid.min.js
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Create the Docker drop-in directory
   ansible.builtin.file:
     path: /etc/systemd/system/docker.service.d

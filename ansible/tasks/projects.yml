@@ -4,3 +4,9 @@
     name: dev-projects.service
     enabled: true
     state: started
+
+# Always, because it takes a second and also picks up a new version of the image or the configuration.
+- name: Rebuild the viewer
+  ansible.builtin.command:
+    argv: [/usr/local/bin/dev-operator, viewer]
+  changed_when: false

@@ -1,0 +1,15 @@
+body { margin: 0 auto; max-width: 860px; padding: 12px 16px 48px; font: 16px/1.7 system-ui, sans-serif; color: #1f2328; overflow-wrap: anywhere; }
+nav { font-size: 14px; }
+nav a { margin-right: 12px; }
+h1, h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .2em; line-height: 1.35; }
+pre { background: #f6f8fa; padding: 12px; overflow-x: auto; line-height: 1.5; overflow-wrap: normal; }
+code { background: #f6f8fa; font-size: 85%; }
+table { display: block; overflow-x: auto; border-collapse: collapse; overflow-wrap: normal; }
+th, td { border: 1px solid #d1d9e0; padding: 6px 10px; min-width: 6em; }
+img, svg { max-width: 100%; }
+blockquote { margin: 0; padding-left: 12px; border-left: 4px solid #d1d9e0; color: #59636e; }
+/* Syntax highlighting classes written by Chroma. */
+.chroma .c, .chroma .c1, .chroma .cm { color: #59636e; }
+.chroma .k, .chroma .kd, .chroma .kn, .chroma .kr { color: #cf222e; }
+.chroma .s, .chroma .s1, .chroma .s2, .chroma .sd { color: #0a3069; }
+.chroma .nf, .chroma .nc, .chroma .nt { color: #6639ba; }

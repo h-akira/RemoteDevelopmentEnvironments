@@ -9,6 +9,8 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/dev-operator start --all
 ExecStop=/usr/local/bin/dev-operator stop --all
+# The viewer shows the data volume, which is unmounted after this.
+ExecStopPost=-/usr/bin/docker rm --force common-dev-viewer
 
 [Install]
 WantedBy=multi-user.target

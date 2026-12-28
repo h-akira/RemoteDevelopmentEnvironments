@@ -11,4 +11,4 @@
 | 開発コンテナで push や PR の作成をする、GitHub のトークンを登録する | [開発コンテナで GitHub を使う](05_github.md) |
 | 開発コンテナのツールや設定を更新する | [VM を入れ替えずに更新する](07_update_environment.md) |
 | 開発を一時中断する、OCI の枠を空ける、仕様変更で VM を作り直す | [VM を停止・再開・作り直す](06_vm_operation.md) |
-| 外出先から Android スマホで操作する、ファイルを見る | [外出先からスマホで使う](08_mobile_access.md) |
+| 外出先から Android スマホで操作する、Markdown や HTML をブラウザで見る | [外出先からスマホで使う](08_mobile_access.md) |

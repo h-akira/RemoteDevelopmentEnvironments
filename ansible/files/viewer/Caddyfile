@@ -1,0 +1,52 @@
+# Shows /srv, where each project has a folder with its workspace. No project is named here.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	header {
+		# "sandbox" without allow-same-origin gives every page an opaque origin, so that a page cannot
+		# read other files or send data elsewhere in the background. Images and scripts from the
+		# internet do not load either.
+		Content-Security-Policy "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src data:; media-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-cache
+		# Show source files of unknown types as text instead of downloading them.
+		?Content-Type "text/plain; charset=utf-8"
+	}
+
+	handle_path /_viewer/* {
+		root * /etc/caddy
+		file_server
+	}
+
+	@markdown {
+		path *.md
+		file {
+			root /srv
+		}
+		not query raw=*
+		not path */.*
+	}
+	handle @markdown {
+		rewrite * /markdown.html
+		templates {
+			root /srv
+		}
+		file_server {
+			root /etc/caddy
+		}
+	}
+
+	handle {
+		root * /srv
+		file_server browse {
+			hide .*
+			# Always show the listing, even in a folder that has index.html.
+			index .none
+		}
+	}
+}

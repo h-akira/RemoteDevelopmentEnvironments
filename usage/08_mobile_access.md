@@ -6,14 +6,16 @@
 |---|---|
 | Claude Code に指示する | Claude アプリの Remote Control を使う（tailnet は不要） |
 | Codex に指示する、コマンドを打つ | Termius で開発コンテナに SSH して、tmux に入る |
-| 作業中のファイルを見る | Termius の SFTP で開発コンテナの `/workspace` を開く |
+| 作業中の Markdown や HTML を見る | ブラウザで `http://oci-dev:23000/` を開く |
+| 作業中のファイルをスマホに保存する、書き換える | Termius の SFTP で開発コンテナの `/workspace` を開く |
 | push 済みのファイルや PR の差分を見る | ブラウザか GitHub アプリで GitHub を開く（tailnet は不要） |
 
 ```mermaid
 flowchart LR
-  P["スマホ<br/>Tailscale・Termius"] -->|"tailnet"| H["ホスト oci-dev<br/>tailscaled"]
+  P["スマホ<br/>Tailscale・Termius・ブラウザ"] -->|"tailnet"| H["ホスト oci-dev<br/>tailscaled"]
   H -->|"ポート 22"| S["ホストの SSH"]
   H -->|"ポート 22001 など"| C["開発コンテナの SSH"]
+  H -->|"ポート 23000"| V["Caddy<br/>全プロジェクトの /workspace"]
 ```
 
 ## 1. Tailscale を準備する（初回だけ）
@@ -33,13 +35,13 @@ flowchart LR
     {
       "src": ["you@example.com"],
       "dst": ["tag:dev-vm"],
-      "ip": ["tcp:22", "tcp:22001-22999"]
+      "ip": ["tcp:22", "tcp:22001-22999", "tcp:23000"]
     }
   ]
 }
 ```
 
-`tagOwners` は、自分のアカウントでホストを `tag:dev-vm` 付きで参加させるための設定です。`grants` は、同じアカウントで参加したスマホや PC から、ホストの SSH（22）と開発コンテナの SSH（22001〜22999）にだけ接続を許可します。`tag:dev-vm` を送信元にする許可はないので、VM からスマホや PC には接続できません。 [grants の書き方](https://tailscale.com/docs/reference/syntax/grants.md) [タグ](https://tailscale.com/kb/1068/tags)
+`tagOwners` は、自分のアカウントでホストを `tag:dev-vm` 付きで参加させるための設定です。`grants` は、同じアカウントで参加したスマホや PC から、ホストの SSH（22）と開発コンテナの SSH（22001〜22999）、ファイルを見る Caddy（23000）にだけ接続を許可します。Caddy にはログインの画面が無いので、この許可がある端末は、全プロジェクトの `/workspace` を見られます。`tag:dev-vm` を送信元にする許可はないので、VM からスマホや PC には接続できません。 [grants の書き方](https://tailscale.com/docs/reference/syntax/grants.md) [タグ](https://tailscale.com/kb/1068/tags)
 
 ### ホストを tailnet に参加させる
 
@@ -51,14 +53,14 @@ sudo tailscale up --advertise-tags=tag:dev-vm --hostname=oci-dev
 
 表示された URL をブラウザで開き、ポリシーを設定したアカウントでログインします。タグ付きで参加した端末は、ログインの期限が切れません。`--ssh` は付けません。付けると、tailnet からの SSH を Tailscale が引き受けて、今の鍵の認証を通らなくなります。
 
-参加できたら、プロジェクトの SSH ポートを tailnet に公開します。
+参加できたら、プロジェクトの SSH ポートと Caddy を tailnet に公開します。
 
 ```sh
 dev-operator start --all
 sudo tailscale serve status
 ```
 
-`tcp://127.0.0.1:22001` のような行がプロジェクトごとに表示されれば公開できています。以後は `dev-operator create` と `start` が自動で公開し、`delete` で公開をやめます。tailnet に参加していないときは何もしません。手動で起動したプロジェクト（`autostart` が `off`）は、`dev-operator start <プロジェクト名>` で公開されます。 [tailscale serve](https://tailscale.com/kb/1242/tailscale-serve)
+`tcp://127.0.0.1:22001` のような行がプロジェクトごとに、`tcp://127.0.0.1:23000` の行が1つ表示されれば公開できています。以後は `dev-operator create` と `start` が自動で公開し、`delete` で公開をやめます。tailnet に参加していないときは何もしません。手動で起動したプロジェクト（`autostart` が `off`）は、`dev-operator start <プロジェクト名>` で公開されます。 [tailscale serve](https://tailscale.com/kb/1242/tailscale-serve)
 
 ## 2. スマホを準備する（初回だけ）
 
@@ -112,6 +114,22 @@ codex
 ```
 
 接続が切れても、tmux の中の Codex は動き続けます。もう一度接続して `tmux new -A -s main` を実行すると、続きから操作できます。
+
+### ブラウザでファイルを見る
+
+スマホのブラウザで `http://oci-dev:23000/` を開きます。プロジェクトの一覧が出るので、フォルダをたどってファイルをタップします。`http://` を省くと、ブラウザが検索や `https://` にすることがあります。`oci-dev` で開けないときは、`oci-dev` の代わりに、Tailscale アプリに表示される `100.` で始まる IP アドレスを使います。
+
+| ファイル | 表示 |
+|---|---|
+| Markdown | 表、チェックリスト、Mermaid の図を含めて整形する。ページの上の「原文」で元の文章を見られる |
+| HTML | そのまま動く。会議のスライドのように、1つのファイルに JavaScript を書いたものも開ける |
+| 画像 | そのまま表示する |
+| ソースコード | 文字のまま表示する |
+
+- 見るだけで、書き換えはできません。停止中のプロジェクトのファイルも見られます。
+- `.env` や `.git` のように、`.` で始まる名前のファイルとフォルダは表示しません。
+- インターネットの画像や JavaScript を読み込む HTML は、その部分が表示されません。
+- 開けないときは、ホストで `dev-operator viewer` を実行します。Caddy を作り直し、失敗したときは原因を表示します。
 
 ### ファイルを見る（SFTP）
 

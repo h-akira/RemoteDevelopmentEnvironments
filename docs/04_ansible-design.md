@@ -22,7 +22,7 @@ flowchart LR
 | Terraform の `stateless` | VM とネットワークを管理する。VM の `user_data` には cloud-init の設定だけを渡す。バケットの中身は管理しない |
 | VM 内の cloud-init | 初回起動のときだけ、下の「cloud-init が置くもの」を置き、`common-dev-apply` を1回実行する |
 | `common-dev-apply` | バケットの全部を取得し、`ansible/site.yml` を実行する |
-| VM 内の Ansible | 公開鍵、ホストのパッケージ・ファイル・サービス、共通イメージ、データボリュームのマウント、GitHub 用の nginx の起動を反映する。cloud-init が置いたものには触らない |
+| VM 内の Ansible | 公開鍵、ホストのパッケージ・ファイル・サービス、共通イメージ、データボリュームのマウント、GitHub 用の nginx と Caddy の起動を反映する。cloud-init が置いたものには触らない |
 
 バケットへの書き込み権限は、VM の root 権限に等しい。VM が取得したファイルを root で実行するためである。
 
@@ -34,6 +34,7 @@ flowchart LR
 | `files/host/` | `dev-operator`、ホストのスクリプト、systemd のユニット、nginx の設定 | `/opt/common-dev/host/` |
 | `files/container/` | 共通イメージの定義 | `/opt/common-dev/container/` |
 | `files/claude-code/` | AI 向けの共通の指示 `CLAUDE.md` | `/etc/common-dev/claude-code/`。開発コンテナがこのディレクトリをマウントする |
+| `files/viewer/` | ファイルをブラウザで見るための Caddy の設定と、Markdown のページの HTML・CSS・JavaScript | `/etc/common-dev/viewer/`。Caddy のコンテナがこのディレクトリをマウントする |
 | `files/authorized_keys` | 接続する端末の公開鍵の一覧。Git に入れない | 下の「公開鍵の管理」 |
 
 ## cloud-init が置くもの
@@ -65,16 +66,18 @@ VM の作り直しまで変えられないので、最小限で汎用的な内�
 | 1 | 公開鍵の検証と配置。新規 VM の管理用 SSH は、ここが成功してから使える |
 | 2 | ホストのパッケージと Docker、`dev-operator` の Python パッケージ、メタデータへの通信の遮断 |
 | 3 | 共通イメージのビルド |
-| 4 | `/opt/common-dev` の切り替え、systemd のユニットと `dev-operator` のラッパー、AI 向けの共通の指示、`tailscaled` の有効化 |
+| 4 | `/opt/common-dev` の切り替え、systemd のユニットと `dev-operator` のラッパー、AI 向けの共通の指示、Caddy の設定、`tailscaled` の有効化 |
 | 5 | データボリュームのマウント |
 | 6 | GitHub 用の nginx の起動。ユニットか nginx の設定が変わったときは再起動する |
-| 7 | プロジェクトの起動 |
+| 7 | プロジェクトの起動と、ファイルをブラウザで見るための Caddy の作り直し |
 | 8 | `ansible/requirements.txt` に合わせた `ansible-core` と OCI SDK のバージョン。実行中の `ansible-core` を置き換えうるので、最後に行う |
 
 - イメージのビルドに成功してから `/opt/common-dev` を切り替える。ビルドに失敗したときは、それまでのファイルとイメージが残る。切り替えは、`files/` の内容を別の名前にコピーしてから、名前を入れ替えて行う。`/opt/common-dev-staging` は実行中の playbook の置き場なので、移動も削除もしない。次の `common-dev-apply` が、取得の前に消す。
 - 共通イメージが変わったかどうかは、イメージの ID ではなく、レイヤーの一覧で判定する。イメージの ID は、すべてのレイヤーがキャッシュされていても、ビルドのたびに変わりうる。
 - 同じ内容で再実行しても、設定とサービスは変わらない。
 - パッケージは、インストール済みのものを更新しない。`docker.io` の更新は稼働中の開発コンテナを再起動し、`tailscale` の更新は tailnet の接続を切るためである。
+- Caddy のコンテナは、変更が無くても毎回作り直す。1秒ほどで終わり、設定、イメージのバージョン、プロジェクトの一覧がそろう。
+- Mermaid（約 3 MB）は、リポジトリにもバケットにも置かない。Ansible がバージョンとハッシュを固定して、VM に直接取得する。
 - データボリュームの初期化は、Terraform がインスタンスのメタデータで渡す許可に従う。許可は、初回のマウントの前にだけ読む。
 - 初回の失敗が公開鍵の配置より前なら、管理用 SSH が使えない。起動ログ（`/var/log/cloud-init-output.log`）で原因を調べ、バケットを直して VM を作り直す。配置より後の失敗は、管理用 SSH から調べて `sudo common-dev-apply` をやり直す。
 

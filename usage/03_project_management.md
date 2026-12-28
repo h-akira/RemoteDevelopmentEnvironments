@@ -14,6 +14,7 @@
 | 共通イメージとホストの処理を更新 | `dev-operator update`（[手順](07_update_environment.md)） |
 | 一括起動の対象を設定 | `dev-operator autostart <プロジェクト名> on` または `off` |
 | GitHub のトークンを確かめる | `dev-operator github-list`（[登録の手順](05_github.md)） |
+| スマホのブラウザでファイルを見る Caddy を作り直す | `dev-operator viewer`（[見る手順](08_mobile_access.md#ブラウザでファイルを見る)） |
 | 削除 | `dev-operator delete <プロジェクト名>` |
 
 ## プロジェクトを作る
@@ -110,7 +111,7 @@ projects:
     autostart: false
 ```
 
-新規登録の `topic-project` のように `id` と `ssh_port` を省略すると、初回起動時に割り当てられ、同じ YAML に保存されます。既存の `id` と `ssh_port` は作業ディレクトリと SSH 接続に使うため、そのままにします。編集した設定は次の個別起動、一括起動、VM 起動で読み込まれます。新規登録したプロジェクトの SSH 設定は `dev-operator start topic-project` で表示できます。
+新規登録の `topic-project` のように `id` と `ssh_port` を省略すると、初回起動時に割り当てられ、同じ YAML に保存されます。既存の `id` と `ssh_port` は作業ディレクトリと SSH 接続に使うため、そのままにします。編集した設定は次の個別起動、一括起動、VM 起動で読み込まれます。新規登録したプロジェクトの SSH 設定は `dev-operator start topic-project` で表示できます。スマホのブラウザの一覧にも出すには、起動したあとに `dev-operator viewer` を実行します。
 
 ## プロジェクトを削除する
 
