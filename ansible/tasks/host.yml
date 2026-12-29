@@ -61,6 +61,12 @@
     requirements: "{{ files_dir }}/host/requirements.txt"
     executable: /usr/local/lib/common-dev/env/bin/pip
 
+# sysbox.service has to run before a container uses its runtime. Installing the package does not always start it.
+- name: Start Sysbox
+  ansible.builtin.systemd_service:
+    name: sysbox.service
+    state: started
+
 - name: Start Docker
   ansible.builtin.systemd_service:
     name: docker.service
