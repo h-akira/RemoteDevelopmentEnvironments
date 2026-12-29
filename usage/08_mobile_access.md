@@ -129,7 +129,19 @@ codex
 - 見るだけで、書き換えはできません。停止中のプロジェクトのファイルも見られます。
 - `.env` や `.git` のように、`.` で始まる名前のファイルとフォルダは表示しません。
 - インターネットの画像や JavaScript を読み込む HTML は、その部分が表示されません。
-- 開けないときは、ホストで `dev-operator viewer` を実行します。Caddy を作り直し、失敗したときは原因を表示します。
+- ローカルの PC では、Tailscale が無くても [`make viewer`](04_development.md#作業中のファイルをブラウザで見る) で見られます。
+
+開けないときは、上から順に確かめます。
+
+1. スマホの Tailscale アプリのスイッチが入っているか。
+2. 管理画面の [Access controls](https://console.tailscale.com/admin/acls) の `ip` に、`tcp:23000` があるか。[ポリシーの例](#アカウントと許可の設定)と見比べます。足して保存すれば、ホストでの操作は要りません。
+3. ホストで次を実行し、直前に開こうとした時刻の行に `no rules matched` と出るか。出れば、2の許可が足りません。
+
+   ```sh
+   sudo journalctl -u tailscaled | grep Drop
+   ```
+
+4. ホストで `dev-operator viewer` を実行します。Caddy を作り直して tailnet に公開し、失敗したときは原因を表示します。
 
 ### ファイルを見る（SFTP）
 
@@ -141,7 +153,7 @@ codex
 
 ## 自宅からの接続は変わらない
 
-ローカルの PC からの `ssh oci-dev` と、`ProxyJump` を使ったプロジェクトへの接続は、今までどおり使えます。PC に Tailscale を入れた場合は、`~/.ssh/config` の `Host oci-dev` の `HostName` を `oci-dev`（tailnet の名前）に変えると、自宅の外からも同じ設定で接続できます。
+ローカルの PC からの `ssh oci-dev` と、`ProxyJump` を使ったプロジェクトへの接続は、今までどおり使えます。PC に Tailscale を入れた場合は、`~/.ssh/config` の `Host oci-dev` の `HostName` を `oci-dev`（tailnet の名前）に変えると、自宅の外からも同じ設定で接続できます。2台目の PC を足す手順は、[別の PC を足す](02_ssh_connection.md#別の-pc-を足す)にあります。
 
 ## Tailscale を新しいバージョンにする
 

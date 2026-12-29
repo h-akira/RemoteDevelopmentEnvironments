@@ -32,7 +32,8 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 |---|---|
 | プロジェクトを管理する | `ssh oci-dev` でホストに `dev-admin` として入り、`dev-operator` を実行する |
 | プロジェクトを開発する | `ssh sample-project` または VS Code の Remote - SSH で、対象コンテナの `/workspace` を開く |
-| 開発アプリを確認する | VS Code のポート転送で、コンテナ内の 8080 などをローカルへ転送する |
+| 開発アプリを確認する | VS Code のポート転送か、`make tunnel` が張る SSH トンネルで、コンテナ内の 8080 などをローカルへ転送する |
+| 作業中のファイルをブラウザで見る | `make viewer` が張る SSH トンネルで、ホストの Caddy に接続する |
 
 開発用 SSH は、ホストを `ProxyJump` に指定し、ホストのループバックに割り当てた `22001`〜`22999` のポートから各コンテナの `sshd` に接続する。コンテナごとに Docker の専用ブリッジネットワークを使う。プロジェクト同士の直接通信、コンテナからホストの TCP 22、OCI のインスタンスメタデータ、tailnet への通信を遮断する。
 
@@ -68,31 +69,20 @@ flowchart LR
 
 ### ファイルをブラウザで見る（Caddy）
 
-スマホのブラウザで `http://oci-dev:23000/` を開くと、プロジェクトの一覧が出る。フォルダをたどって、`/workspace` の Markdown、HTML、画像、ソースコードを見られる。VM に1つ置く Caddy のコンテナ `common-dev-viewer` が配る（[ADR 013](adr/013_show-files-with-one-caddy.md)）。
+VM に1つ置く Caddy のコンテナ `common-dev-viewer` が、全プロジェクトの `/workspace` の Markdown、HTML、画像、ソースコードを、読み取り専用で配る。スマホからは tailnet、ローカルの PC からは SSH トンネルを通って見る。 [ファイルをブラウザで見る仕組みの設計](05_viewer-design.md)
 
 ```mermaid
 flowchart LR
   PHONE["スマホのブラウザ"]
+  PC["ローカルの PC のブラウザ"]
   subgraph VM["OCI VM"]
-    TS["tailscaled"]
     CADDY["common-dev-viewer<br/>127.0.0.1:23000"]
-    WA["プロジェクト A の workspace"]
-    WB["プロジェクト B の workspace"]
+    W["各プロジェクトの workspace"]
   end
-  PHONE -->|"tailnet"| TS
-  TS -->|"tailscale serve --tcp=23000"| CADDY
-  CADDY -->|"読み取り専用"| WA
-  CADDY -->|"読み取り専用"| WB
+  PHONE -->|"tailnet"| CADDY
+  PC -->|"SSH トンネル"| CADDY
+  CADDY -->|"読み取り専用"| W
 ```
-
-- 操作は「マスター YAML を読んで、コンテナを作り直す」の1つだけである。削除済み以外の全プロジェクトの `workspace` を、`/srv/<プロジェクト名>` にマウントする。停止中のプロジェクトのファイルも見られる。
-- 作り直すのは、`dev-operator create`、`delete`、`start --all`、`viewer` と、Ansible の反映のときである。プロジェクトの操作の中で失敗したときは、警告だけを出し、プロジェクトの操作は続ける。
-- マウントするのは `workspace` だけで、隣にある Claude Code と Codex の認証情報はコンテナに入れない。
-- 開発コンテナとは別の Docker ネットワークに置く。開発コンテナからは届かない。
-- `.` で始まる名前のファイルとフォルダは見せない。
-- 配るファイルに `Content-Security-Policy` を付け、ページの中の JavaScript が、ほかのファイルを読むことや外部と通信することを止める。インターネットの画像や JavaScript を読み込む HTML は、その部分が表示されない。
-- ログインの画面は無い。見られる端末は、Tailscale の管理画面のポリシーで絞る。
-- コンテナは、Docker の起動では自動で起動しない。データボリュームのマウントより前に起動しないためである。VM の起動時は `dev-projects.service` が作り直し、停止時は、ボリュームをアンマウントする前に消す。
 
 ### 開発コンテナから GitHub への接続
 
@@ -140,6 +130,8 @@ YAML の直接編集で新規登録と `autostart` の変更ができる。新�
 | Claude Code | `/etc/claude-code/CLAUDE.md` | ホストの `/etc/common-dev/claude-code/` を、読み取り専用でマウントする |
 | Codex | `~/.codex/AGENTS.md` | `/etc/claude-code/CLAUDE.md` へのシンボリックリンク |
 
+`~/.claude/CLAUDE.md` には何も置かず、利用者が自分の好みを書く場所として空けておく。
+
 `dev-operator` は、コンテナを作るときにリンクを確かめる。無ければ作り、別のファイルか別の場所へのリンクがあれば、中身を残したままエラーで止まる。`recreate` では、今のコンテナを消す前に確かめる。指示の変更は、稼働中のコンテナにも届く。
 
 ## データと復旧
@@ -175,7 +167,7 @@ VM の初回起動時に、Terraform が渡す `user_data` を使って cloud-in
 
 ## 配布と更新
 
-VM に置くファイルは、Object Storage の非公開バケット `bucket-rde-source` を経由して届ける。バケットには、ローカルの `ansible/` を、ファイルのまま置く。VM は自身の権限（インスタンスプリンシパル）で読み取る。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
+VM に置くファイルは、Object Storage の非公開バケット `bucket-rde-source` を経由して届ける。バケットには、ローカルの `ansible/` を、ファイルのまま置く。VM は自身の権限（インスタンスプリンシパル）で読み取る。設定を VM に届ける経路はこれだけで、SSH で直接送る経路は設けない。稼働中の VM と、バケットから作る新しい VM の内容をそろえるためである。開発コンテナからはインスタンスメタデータに接続できないため、この権限を使えない。
 
 リポジトリでは、OCI 上に作るものを `terraform/`、VM の中に作るものを `ansible/` に置く。`ansible/` の中は、反映の手順（`site.yml`、`tasks/`）と、届ける中身（`files/`）に分ける。人が用意する公開鍵の一覧 `ansible/files/authorized_keys` は、Git に入れない。
 

@@ -1,8 +1,19 @@
-.PHONY: sync stateful-plan stateful-apply plan apply destroy outputs github-token github-list
+.PHONY: sync stateful-plan stateful-apply plan apply destroy outputs github-token github-list viewer tunnel
 
 PYTHON ?= python3
 SOURCE_BUCKET ?= bucket-rde-source
 SSH_HOST ?= oci-dev
+
+# Stop unless ~/.ssh/config has an entry for the host: $(call require_ssh,<host>,<user>,<guide>).
+# `ssh -G` prints the settings without connecting. Without an entry the user is the one of this PC.
+# The address is not checked, because it differs between home and outside.
+require_ssh = ssh -G "$(1)" | grep -qx "user $(2)" || { echo "~/.ssh/config に Host $(1) の設定（User $(2)）がありません。$(3) を見て追加してください。" >&2; exit 1; }
+require_host = $(call require_ssh,$(SSH_HOST),dev-admin,usage/02_ssh_connection.md)
+
+# Forward a port of this PC until Ctrl+C: $(call open_tunnel,<port>,<destination>,<host>). It fails when
+# the port is in use. Both addresses of localhost are named, because ssh is content with one of them,
+# and the browser could then show the other application.
+open_tunnel = ssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$(1):$(2)" -L "[::1]:$(1):$(2)" "$(3)"
 
 # Put the files the VM fetches into the bucket as they are. The bucket becomes a copy of them:
 # objects that are no longer here are deleted (the bucket keeps earlier versions). Without the
@@ -40,6 +51,7 @@ TOKEN_FORM = https://github.com/settings/personal-access-tokens/new?name=rde-$(P
 # Register the GitHub token of a project. The token goes from the keyboard to the VM over SSH.
 github-token:
 	@test -n "$(PROJECT)" || { echo "make github-token PROJECT=<プロジェクト名> と指定してください。" >&2; exit 1; }
+	@$(require_host)
 	@echo "登録済みの PAT:"
 	@ssh $(SSH_HOST) dev-operator github-list $(PROJECT)
 	@echo "ブラウザで PAT の発行ページを開きます。Only select repositories でリポジトリを選び、Generate token を押してください。"
@@ -47,4 +59,18 @@ github-token:
 	@ssh -t $(SSH_HOST) dev-operator github-token $(PROJECT)
 
 github-list:
+	@$(require_host)
 	@ssh $(SSH_HOST) dev-operator github-list
+
+# Open the files of all projects in a browser on this PC, through SSH to the Caddy on the VM.
+viewer:
+	@$(require_host)
+	@echo "ブラウザで http://localhost:23000/ を開いてください。終わるときは Ctrl+C を押します。"
+	@$(call open_tunnel,23000,127.0.0.1:23000,$(SSH_HOST))
+
+# Open an application that runs in a development container on the same port of this PC.
+tunnel:
+	@test -n "$(PROJECT)" && test -n "$(PORT)" || { echo "make tunnel PROJECT=<プロジェクト名> PORT=<ポート番号> と指定してください。" >&2; exit 1; }
+	@$(call require_ssh,$(PROJECT),developer,usage/03_project_management.md)
+	@echo "ブラウザで http://localhost:$(PORT)/ を開いてください。終わるときは Ctrl+C を押します。"
+	@$(call open_tunnel,$(PORT),localhost:$(PORT),$(PROJECT))

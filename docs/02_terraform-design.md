@@ -1,6 +1,6 @@
 # 02. Terraform 設計
 
-OCI Resource Manager に、データを保持する `stateful` と開発環境を作り直せる `stateless` の 2 スタックを置く。それぞれが独立した Terraform の状態を持つ。 [Resource Manager と Terraform](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Concepts/resource-manager-and-terraform.htm)
+OCI Resource Manager に、データを保持する `stateful` と開発環境を作り直せる `stateless` の 2 スタックを置く。それぞれが独立した Terraform の状態を持つ。`stateless` を削除しても、`stateful` のデータとバックアップには影響しない。Terraform は Resource Manager のジョブとして実行し、状態をローカルに置かない。 [Resource Manager と Terraform](https://docs.oracle.com/en-us/iaas/Content/ResourceManager/Concepts/resource-manager-and-terraform.htm)
 
 ## OCI 上の配置
 
