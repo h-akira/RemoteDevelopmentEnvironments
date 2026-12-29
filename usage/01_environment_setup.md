@@ -47,7 +47,7 @@ oci iam availability-domain list --region ap-tokyo-1 --query 'data[].name'
 
 VM 側が使うリージョンと共有ボリューム情報は、永続側から Makefile の処理で受け渡します。
 
-接続する端末の公開鍵の一覧 `ansible/files/authorized_keys` を作ります。1行に1つの OpenSSH 形式の公開鍵（`.pub` ファイルの1行）を書きます。このファイルは Git に入れません（`.gitignore` 済み）。ホストの `dev-admin` と全開発コンテナが、同じ一覧を使います。鍵の追加と削除は、[スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)のとおり、ファイルを直して反映します。
+接続する端末の公開鍵の一覧 `ansible/files/authorized_keys` を作ります。1行に1つの OpenSSH 形式の公開鍵（`.pub` ファイルの1行）を書きます。このファイルは Git に入れません（`.gitignore` 済み）。ホストの `dev-admin` と全開発コンテナが、同じ一覧を使います。鍵の追加と削除は、[端末の公開鍵を登録する](08_tailscale.md#端末の公開鍵を登録する)のとおり、ファイルを直して反映します。
 
 ## 2. 永続データの基盤を作る
 

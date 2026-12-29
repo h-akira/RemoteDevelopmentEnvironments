@@ -39,7 +39,7 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 
 ### 外出先からの接続（Tailscale）
 
-スマホなど、IP が変わる端末からは Tailscale の私設ネットワーク（tailnet）を経由して接続する。Tailscale は各端末から外向きに接続するので、VM の受信ポートを増やさない。
+外出先の PC やスマホなど、IP が変わる端末からは Tailscale の私設ネットワーク（tailnet）を経由して接続する。Tailscale は各端末から外向きに接続するので、VM の受信ポートを増やさない。
 
 ```mermaid
 flowchart LR
@@ -59,6 +59,7 @@ flowchart LR
 | ホストに入る | tailnet 名の 22 番。自宅からと同じ鍵で `dev-admin` として入る |
 | 開発コンテナに入る、ファイルを SFTP で見る | tailnet 名の `22001`〜`22999`。踏み台なしで対象コンテナの `sshd` に届く。今までどおりホストを `ProxyJump` にしてもよい |
 
+- Tailscale を通る接続の名前は、先頭に `ts-` を付ける。ホストの tailnet での名前は `ts-oci-dev`、端末の SSH 設定の名前は `ts-oci-dev` と `ts-<プロジェクト名>` とする。自宅からの直接の接続は `oci-dev` と `<プロジェクト名>` のままで、名前から経路がわかる。慣習であり、`dev-operator` は `ts-` で始まるプロジェクト名を拒まない。
 - Tailscale はホストだけに入れる。tailnet に参加するための状態はホストの root だけが持ち、開発コンテナには置かない。
 - ホストは人が一度 `tailscale up` でログインして参加させる。認証キーはリポジトリにも Object Storage にも置かない。
 - SSH の認証は Tailscale SSH を使わず、今の `sshd` と鍵のままにする。tailnet に入れても、鍵がなければログインできない。

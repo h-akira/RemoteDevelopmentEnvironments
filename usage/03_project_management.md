@@ -14,7 +14,7 @@
 | 共通イメージとホストの処理を更新 | `dev-operator update`（[手順](07_update_environment.md)） |
 | 一括起動の対象を設定 | `dev-operator autostart <プロジェクト名> on` または `off` |
 | GitHub のトークンを確かめる | `dev-operator github-list`（[登録の手順](05_github.md)） |
-| ファイルをブラウザで見る Caddy を作り直す | `dev-operator viewer`（[見る手順](08_mobile_access.md#ブラウザでファイルを見る)） |
+| ファイルをブラウザで見る Caddy を作り直す | `dev-operator viewer`（[見る手順](04_development.md#作業中のファイルをブラウザで見る)） |
 | 削除 | `dev-operator delete <プロジェクト名>` |
 
 ## プロジェクトを作る

@@ -8,7 +8,7 @@ VM に1つ置く Caddy（Web サーバー）のコンテナ `common-dev-viewer` 
 
 ```mermaid
 flowchart LR
-  PHONE["スマホなど、tailnet の端末<br/>http://oci-dev:23000/"]
+  PHONE["スマホなど、tailnet の端末<br/>http://ts-oci-dev:23000/"]
   PC["ローカルの PC<br/>http://localhost:23000/"]
   subgraph VM["OCI VM"]
     TS["tailscaled"]
@@ -31,7 +31,7 @@ Caddy は、VM のループバック `127.0.0.1:23000` だけで待ち受ける�
 
 | 経路 | URL | 仕組み | 使える端末 |
 |---|---|---|---|
-| Tailscale | `http://oci-dev:23000/` | ホストの `tailscale serve --tcp=23000` が、tailnet の中にだけ公開する | tailnet に参加し、管理画面のポリシーで `tag:dev-vm` の TCP 23000 を許可した端末 |
+| Tailscale | `http://ts-oci-dev:23000/` | ホストの `tailscale serve --tcp=23000` が、tailnet の中にだけ公開する | tailnet に参加し、管理画面のポリシーで `tag:dev-vm` の TCP 23000 を許可した端末 |
 | SSH トンネル | `http://localhost:23000/` | ローカルの PC の `make viewer` が、PC の 23000 をホストの `127.0.0.1:23000` に転送する | ホストに SSH で入れる PC。Tailscale は要らない |
 
 どちらの経路も `http://` を使う。端末から VM までの通信は、Tailscale か SSH が暗号化する。

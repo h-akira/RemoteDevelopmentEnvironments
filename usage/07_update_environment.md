@@ -7,8 +7,8 @@
 | 開発コンテナのツール、zsh・vim・tmux の設定 | `ansible/files/container/` | このページの手順 |
 | `dev-operator` などホストの処理、ホストの設定の Ansible | `ansible/files/host/`、`ansible/tasks/` | このページの手順 1〜3 |
 | AI 向けの共通の指示 | `ansible/files/claude-code/CLAUDE.md` | このページの手順 2・3。稼働中の開発コンテナにも届き、AI は次に起動したときに読む |
-| スマホのブラウザでの表示（Caddy の設定、Markdown の見た目） | `ansible/files/viewer/` | このページの手順 2・3 |
-| SSH 公開鍵の追加と削除 | `ansible/files/authorized_keys` | [スマホの公開鍵を足す](08_mobile_access.md#2-スマホを準備する初回だけ)（手順 2・3 だけ） |
+| ブラウザでファイルを見るときの表示（Caddy の設定、Markdown の見た目） | `ansible/files/viewer/` | このページの手順 2・3 |
+| SSH 公開鍵の追加と削除 | `ansible/files/authorized_keys` | [端末の公開鍵を登録する](08_tailscale.md#端末の公開鍵を登録する) |
 | Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |
 | VM の形状、OS イメージ、cloud-init（`bootstrap/`） | `terraform/` | [VM の置き換え](06_vm_operation.md#vm-を削除置き換えする) |
 
@@ -40,7 +40,7 @@ make sync
 dev-operator update
 ```
 
-バケットのファイルをすべて取得し、Ansible で公開鍵、ホストの設定、共通イメージを反映します。同じ内容で実行し直しても、何も変わりません。動いている開発コンテナは、そのまま使えます。スマホのブラウザでファイルを見る Caddy だけは毎回作り直すので、1秒ほど開けなくなります。ビルドに失敗した場合は、それまでのファイルとイメージが残ります。原因を直し、手順 2 からやり直します。
+バケットのファイルをすべて取得し、Ansible で公開鍵、ホストの設定、共通イメージを反映します。同じ内容で実行し直しても、何も変わりません。動いている開発コンテナは、そのまま使えます。ブラウザでファイルを見る Caddy だけは毎回作り直すので、1秒ほど開けなくなります。ビルドに失敗した場合は、それまでのファイルとイメージが残ります。原因を直し、手順 2 からやり直します。
 
 ### 4. プロジェクトに反映する
 

@@ -112,4 +112,4 @@ make viewer
 ssh -N -L 23000:127.0.0.1:23000 oci-dev
 ```
 
-`Address already in use` と表示されたら、別のターミナルで `make viewer` が動いていないかを確かめます。見られるファイルの種類と、開けないときの `dev-operator viewer` は、[スマホで見るとき](08_mobile_access.md#ブラウザでファイルを見る)と同じです。
+`Address already in use` と表示されたら、別のターミナルで `make viewer` が動いていないかを確かめます。見られるファイルの種類と、表示のしかたは、[スマホで見るとき](10_outside_phone.md#ブラウザでファイルを見る)と同じです。開けないときは、ホストで `dev-operator viewer` を実行します。
