@@ -149,7 +149,7 @@ def main() -> None:
     (data / "claude-code").mkdir()
     certificates(data / "tls")
     access = github.GitHub(data)
-    app = Application(Registry(data), SmokeRuntime(data, data / "keys", data / "claude-code", IMAGE), lambda: None, github=access)
+    app = Application(Registry(data), SmokeRuntime(data, data / "keys", data / "claude-code", IMAGE, container_runtime="runc"), lambda: None, github=access)
 
     def operator(*args: str) -> None:
       assert operate(args, app) == 0, args

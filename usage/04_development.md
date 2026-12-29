@@ -14,7 +14,7 @@
 
 ## 最初から使えるツール
 
-Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Git、`gh`、vim、tmux が入っています。ログインシェルは zsh です。
+Node.js、npm、Python 3（`venv`、`pip`）、Claude Code、Codex、Docker、Git、`gh`、vim、tmux が入っています。ログインシェルは zsh です。
 
 | 対象 | 設定の概要 |
 |---|---|
@@ -34,6 +34,21 @@ sudo apt install tree hostname
 ```
 
 導入したパッケージは、同じコンテナを停止・再開しても残ります。コンテナや VM を作り直すと共通イメージから起動するため、追加パッケージは入れ直します。再構築時にも使う導入手順は `/workspace` に保存します。どのプロジェクトでも使うものは、[共通イメージに追加](07_update_environment.md)します。
+
+## Docker を使う
+
+開発コンテナの中で、`docker` と `docker compose` を、いつもの PC と同じように使えます。`sudo` は要りません。動くのはこのプロジェクト専用の Docker なので、コンテナやイメージをまとめて消しても、ほかのプロジェクトには影響しません。
+
+```sh
+cd /workspace/<リポジトリ>
+docker compose up -d
+```
+
+公開したポートは、[開発アプリと同じ方法](#開発アプリをローカルで開く)で、ローカルのブラウザから開けます。
+
+- **消えるもの**：コンテナを作り直すと（`dev-operator recreate`、VM の作り直し）、中の Docker のイメージ、コンテナ、名前付きボリュームは消えます。停止と再開では残ります。データベースの中身などを残したいときは、名前付きボリュームではなく、`./data:/var/lib/postgresql/data` のように `/workspace` の下のディレクトリをマウントします。
+- **使える量**：メモリ 2 GB、CPU 0.75 個分の上限に、Docker で動かすコンテナの分も含まれます。超えると、コンテナの中のプログラムが強制的に終了します。
+- **動かないとき**：`docker info` でエラーが出たら、開発コンテナの `/var/log/dockerd.log` を見ます。それでもわからなければ、開発コンテナを[作り直します](03_project_management.md#コンテナを作り直す)。
 
 ## Claude Code と Codex を使う
 

@@ -95,7 +95,7 @@ flowchart LR
 | 分類 | イメージに含むもの |
 |---|---|
 | 接続と基本操作 | `openssh-server`、Git、`gh`、`sudo`、VS Code Remote - SSH に必要なツール |
-| 開発ツール | Node.js 26、Python 3、Claude Code、Codex |
+| 開発ツール | Node.js 26、Python 3、Claude Code、Codex、Docker（Engine、Buildx、Compose） |
 | シェルと端末 | zsh（ログインシェル）、tmux、vim |
 
 シェル、エディタ、tmux の設定は `ansible/files/container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
@@ -121,6 +121,31 @@ YAML の直接編集で新規登録と `autostart` の変更ができる。新�
 
 開発ユーザーはコンテナ内の非 root ユーザー `developer` とする。`developer` はパスワードなしの `sudo` でコンテナ内の root としてパッケージを導入できる。導入した OS パッケージはコンテナの書き込み層に保存する。開発データとプロジェクト別の SSH ホスト鍵を分けて格納し、必要な SSH 設定と対象の作業ディレクトリを各コンテナにマウントする。公開鍵は、フォルダ `/etc/common-dev/ssh-keys/` を `/run/dev-ssh/keys/` に読み取り専用でマウントして渡す。ホストのカーネルは共有する。
 
+### 開発コンテナの中の Docker
+
+開発コンテナの中では、`docker` と `docker compose` を `sudo` なしで使える。動くのは、その開発コンテナ専用の Docker で、VM の Docker とは別のものである（[ADR 014](adr/014_run-docker-inside-with-sysbox.md)）。
+
+```mermaid
+flowchart LR
+  subgraph VM["OCI VM"]
+    HOST["VM の Docker"]
+    subgraph A["開発コンテナ A（sysbox-runc）"]
+      DA["A 専用の Docker"] --> CA["アプリ、DB など"]
+    end
+    subgraph B["開発コンテナ B（sysbox-runc）"]
+      DB["B 専用の Docker"] --> CB["アプリ、DB など"]
+    end
+    HOST --> A
+    HOST --> B
+  end
+```
+
+- 開発コンテナは、VM に入れた Sysbox のランタイム `sysbox-runc` で動かす。中の root は、VM から見ると権限の無いユーザーになる。`--privileged` は付けず、VM の Docker のソケットも渡さない。
+- 中の Docker は、開発コンテナの起動時に、エントリポイントが起動する。停止するときは、中のコンテナを先に停止する。そのために、停止を待つ時間を 30 秒にする。
+- 開発コンテナの上限（メモリ、CPU、PID）には、中のコンテナの分も含まれる。
+- 通信の遮断は、中のコンテナにも効く。中のコンテナの通信は、VM からは開発コンテナの通信として見える。
+- 中の Docker のイメージ、コンテナ、名前付きボリュームは、ブートボリュームの `/var/lib/sysbox/` に置かれ、開発コンテナを作り直すと消える。残すデータは、`/workspace` の下のディレクトリをマウントして置く。
+
 ### AI 向けの共通の指示
 
 どのプロジェクトの AI にも同じ指示を読ませる。書くのは、GitHub の使い方や、作り直すと消える場所など、開発環境の事実だけとする（[ADR 011](adr/011_share-one-instruction-file-with-agents.md)）。
@@ -140,7 +165,7 @@ VM のブートボリュームは再作成できる構成とする。作業デ�
 
 | 置き場所 | 内容 |
 |---|---|
-| ブートボリューム | OS、Docker、再生成できるイメージやキャッシュ |
+| ブートボリューム | OS、Docker、再生成できるイメージやキャッシュ、開発コンテナの中の Docker のデータ |
 | `/srv/dev-data/projects/<ランダムID>/workspace/` | コンテナの `/workspace` にマウントする作業ツリー、未コミットの変更、必要な開発 DB |
 | `/srv/dev-data/projects/<ランダムID>/claude/` | `/home/developer/.claude` にマウントする Claude Code の履歴、設定、認証情報 |
 | `/srv/dev-data/projects/<ランダムID>/codex/` | `/home/developer/.codex` にマウントする Codex の履歴、設定、認証情報 |

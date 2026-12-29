@@ -4,8 +4,8 @@ FROM ubuntu:24.04
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      bash ca-certificates curl git gzip less libatomic1 libc6 libstdc++6 locales openssh-server \
-      procps python3 python3-pip python3-venv socat sudo tar tmux vim zsh \
+      bash ca-certificates curl docker-buildx docker-compose-v2 docker.io git gzip less libatomic1 libc6 \
+      libstdc++6 locales openssh-server procps python3 python3-pip python3-venv socat sudo tar tmux vim zsh \
     && curl -fsSL -o /etc/apt/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
       > /etc/apt/sources.list.d/github-cli.list \
@@ -14,6 +14,7 @@ RUN apt-get update \
     && apt-get clean \
     && locale-gen en_US.UTF-8 ja_JP.UTF-8 \
     && useradd --create-home --uid 10001 --user-group --shell /usr/bin/zsh developer \
+    && usermod --append --groups docker developer \
     && printf '%s\n' 'developer ALL=(root) NOPASSWD: ALL' > /etc/sudoers.d/developer \
     && chmod 0440 /etc/sudoers.d/developer \
     && visudo -cf /etc/sudoers \

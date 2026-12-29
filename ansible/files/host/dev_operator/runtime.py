@@ -27,11 +27,13 @@ CODEX_LINK_TARGET = f"{INSTRUCTIONS_TARGET}/CLAUDE.md"
 class Runtime:
   def __init__(
     self, root: Path, public_keys: Path, instructions: Path, image: str = "common-dev-workspace:local",
+    container_runtime: str = "sysbox-runc",
   ) -> None:
     self.root = root
     self.public_keys = public_keys
     self.instructions = instructions
     self.image = image
+    self.container_runtime = container_runtime
 
   @staticmethod
   def docker(*args: str, absent_ok: bool = False) -> str | None:
@@ -153,7 +155,10 @@ class Runtime:
       for folder, target in PROJECT_MOUNTS:
         mounts.extend(("--mount", f"type=bind,source={storage / folder},target={target}"))
       self.docker(
-        "create", "--name", name, "--label", label, "--network", name, *CONTAINER_LIMITS,
+        # sysbox-runc lets the container run its own Docker, although its root is an ordinary user on the host.
+        # The time to stop covers the containers of that Docker.
+        "create", "--name", name, "--runtime", self.container_runtime, "--stop-timeout", "30",
+        "--label", label, "--network", name, *CONTAINER_LIMITS,
         "--publish", f"127.0.0.1:{port}:22", *mounts,
         "--mount", f"type=bind,source={self.public_keys},target=/run/dev-ssh/keys,readonly",
         "--mount", f"type=bind,source={key},target=/run/dev-ssh/ssh_host_ed25519_key,readonly",

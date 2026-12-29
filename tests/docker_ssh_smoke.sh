@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
   (instructions / "CLAUDE.md").write_text((root / "ansible/files/claude-code/CLAUDE.md").read_text())
   tag = f"common-dev-ssh-smoke:{uuid.uuid4().hex[:12]}"
   registry = Registry(data)
-  runtime = SmokeRuntime(data, public_keys, instructions, tag)
+  # Docker Desktop has no sysbox-runc. The Docker inside is checked on the VM, by container_docker_check.sh.
+  runtime = SmokeRuntime(data, public_keys, instructions, tag, container_runtime="runc")
   app = Application(registry, runtime, lambda: None)
 
   def cli(*args):

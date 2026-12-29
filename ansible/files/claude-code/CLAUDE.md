@@ -9,11 +9,17 @@
 - GitHub のトークンは、コンテナの外の nginx が付ける。`gh auth login` をしない。トークンを探さない。人にトークンを求めない。
 - `No GitHub token is registered` や認証エラーが出たら、GitHub の操作を止めて、ローカルの PC で `make github-token PROJECT=<プロジェクト名>` を実行するよう人に頼む。
 
+## Docker
+
+- `docker` と `docker compose` を、`sudo` なしで使える。このコンテナ専用の Docker で、ほかのプロジェクトには影響しない。
+- 公開したポートには、このコンテナの中から `localhost` でつながる。
+- 起動しないときは `/var/log/dockerd.log` を見る。
+
 ## 残るものと消えるもの
 
 - コンテナを作り直しても残るのは、`/workspace`、`~/.claude`、`~/.codex` だけである。
-- `apt` で入れたパッケージなど、ほかの場所に置いたものは消える。
+- `apt` で入れたパッケージなど、ほかの場所に置いたものは消える。Docker のイメージ、コンテナ、名前付きボリュームも消える。残したいデータは、`/workspace` の下のディレクトリをマウントして置く。
 
 ## 使える量
 
-- メモリは 2 GB、CPU は 0.75 個分まで。
+- メモリは 2 GB、CPU は 0.75 個分まで。Docker で動かすコンテナの分も含む。

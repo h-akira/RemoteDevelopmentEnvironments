@@ -25,11 +25,36 @@
 # containers, and upgrading tailscale would drop the connections made through the tailnet.
 - name: Install the host packages without upgrading installed ones
   ansible.builtin.apt:
-    name: [curl, docker-buildx, docker.io, e2fsprogs, iptables, openssh-client, tailscale]
+    name: [curl, docker-buildx, docker.io, e2fsprogs, iptables, jq, openssh-client, tailscale]
     state: present
     install_recommends: false
     update_cache: true
     cache_valid_time: "{{ 0 if tailscale_repository is changed else 3600 }}"
+
+# The installer of Sysbox adds what is missing here, with addresses that overlap our networks, and then
+# asks for a restart of Docker. Docker reads the runtimes again without one, when the installer tells it to.
+- name: Write the Docker configuration
+  ansible.builtin.copy:
+    src: "{{ files_dir }}/host/docker-daemon.json"
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Download Sysbox
+  ansible.builtin.get_url:
+    url: https://github.com/nestybox/sysbox/releases/download/v0.7.2/sysbox-ce_0.7.2.linux_arm64.deb
+    checksum: sha256:b565c1ae4fbd4df4892e771edf121e4308db5b4699402b45768d00cda52ea2e9
+    dest: /var/cache/common-dev-sysbox.deb
+    owner: root
+    group: root
+    mode: "0644"
+
+# The runtime of the development containers. A new version stops them, so change it together with a recreate.
+- name: Install Sysbox
+  ansible.builtin.apt:
+    deb: /var/cache/common-dev-sysbox.deb
+    install_recommends: false
 
 - name: Install the Python packages of dev-operator
   ansible.builtin.pip:
