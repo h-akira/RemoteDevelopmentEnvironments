@@ -104,6 +104,9 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
       assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (2**31, 2**31, 750000000, 512)
     assert ssh(first, 'printf "%s" "$CLAUDE_CONFIG_DIR"') == "/home/developer/.claude"
     assert ssh(first, "cat ~/.codex/config.toml") == 'cli_auth_credentials_store = "file"'
+    # Codex leaves the sandboxing to the container, unless the project says otherwise.
+    assert "danger-full-access" in ssh(first, "cd /workspace && ~/.local/bin/codex debug prompt-input hello")
+    assert "read-only" in ssh(first, "cd /workspace && ~/.local/bin/codex -c sandbox_mode=read-only debug prompt-input hello")
     # Both agents read the shared instructions, which nobody can change from inside.
     shared = (instructions / "CLAUDE.md").read_text().strip()
     assert ssh(first, "cat /etc/claude-code/CLAUDE.md") == shared

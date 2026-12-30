@@ -64,7 +64,7 @@ class SshTargetsTest(unittest.TestCase):
       (("viewer", "SSH_HOST=missing"), "usage/02_ssh_connection.md"),
       (("github-list", "SSH_HOST=missing"), "usage/02_ssh_connection.md"),
       (("github-token", "PROJECT=demo", "SSH_HOST=missing"), "usage/02_ssh_connection.md"),
-      (("tunnel", "PROJECT=missing", "PORT=8080"), "usage/03_project_management.md"),
+      (("tunnel", "PROJECT=missing", "PORT=8080"), "usage/02_ssh_connection.md"),
     ):
       with self.subTest(args=args):
         result = self.make(*args)

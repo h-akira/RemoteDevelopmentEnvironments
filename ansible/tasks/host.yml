@@ -25,7 +25,7 @@
 # containers, and upgrading tailscale would drop the connections made through the tailnet.
 - name: Install the host packages without upgrading installed ones
   ansible.builtin.apt:
-    name: [curl, docker-buildx, docker.io, e2fsprogs, iptables, jq, openssh-client, tailscale]
+    name: [curl, docker-buildx, docker.io, e2fsprogs, iptables, jq, netcat-openbsd, openssh-client, tailscale]
     state: present
     install_recommends: false
     update_cache: true

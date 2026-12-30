@@ -1,5 +1,6 @@
 *
 !Dockerfile
+!codex-config.toml
 !container-entrypoint.sh
 !dotfiles
 !dotfiles/**

@@ -230,20 +230,47 @@ class OperatorTests(unittest.TestCase):
     self.runtime.fail_to_start = True
     code, output, _ = self.invoke("create", "sample-project")
     self.assertNotEqual(code, 0)
-    self.assertNotIn("Host sample-project", output)
+    self.assertNotIn("rde-sample-project", output)
     entry = self.load()
     self.runtime.fail_to_start = False
     self.assertEqual(self.invoke("create", "sample-project")[0], 0)
     self.assertEqual(self.load(), entry)
     self.assertRegex(entry["sample-project"]["id"], r"^[0-9a-f]{12}$")
 
-  def test_create_prints_loopback_proxyjump_config(self):
+  def test_create_skips_a_used_port_and_prints_the_names_to_connect_to(self) -> None:
     self.runtime.occupied_ports.add(22001)
     code, output, error = self.invoke("create", "hoge-project")
     self.assertEqual(code, 0, error)
-    for text in ("Host hoge-project", "HostName 127.0.0.1", "User developer", "Port 22002", "ProxyJump oci-dev"):
+    self.assertEqual(self.load()["hoge-project"]["ssh_port"], 22002)
+    for text in ("ssh rde-hoge-project", "ssh rdet-hoge-project"):
       self.assertIn(text, output)
-    self.assertIn("HostKeyAlias common-dev-" + self.load()["hoge-project"]["id"], output)
+
+  def test_connect_finds_the_port_by_name(self) -> None:
+    for name in ("first", "second"):
+      self.assertEqual(self.invoke("create", name)[0], 0)
+    port = str(self.load()["second"]["ssh_port"])
+    for host in ("rde-second", "rdet-second"):
+      with self.subTest(host=host), patch("os.execvp") as execute:
+        self.assertEqual(self.invoke("connect", host)[0], 0)
+        execute.assert_called_once_with("nc", ["nc", "-N", "127.0.0.1", port])
+
+  def test_connect_does_not_wait_for_another_operation(self) -> None:
+    self.assertEqual(self.invoke("create", "sample")[0], 0)
+    with self.app.registry.locked(), patch("os.execvp") as execute:
+      self.assertEqual(self.invoke("connect", "rde-sample")[0], 0)
+    execute.assert_called_once()
+
+  def test_connect_explains_why_it_cannot_connect(self) -> None:
+    for args in (("create", "stopped"), ("stop", "stopped"), ("create", "removed"), ("delete", "removed")):
+      self.assertEqual(self.invoke(*args)[0], 0)
+    for host, reason in (("rde-stopped", "dev-operator start stopped"), ("rde-removed", "利用できません"), ("rde-missing", "利用できません")):
+      with self.subTest(host=host), patch("os.execvp") as execute:
+        code, output, error = self.invoke("connect", host)
+        self.assertNotEqual(code, 0)
+        # The standard output belongs to the SSH connection.
+        self.assertEqual(output, "")
+        self.assertIn(reason, error)
+        execute.assert_not_called()
 
   def test_manual_project_stops_and_does_not_autostart(self):
     for args in [
@@ -258,7 +285,7 @@ class OperatorTests(unittest.TestCase):
     self.registry_path.write_text("projects:\n  edited: {autostart: false}\n")
     code, output, error = self.invoke("start", "edited")
     self.assertEqual(code, 0, error)
-    self.assertIn("Host edited", output)
+    self.assertIn("ssh rde-edited", output)
     self.assertRegex(self.load()["edited"]["id"], r"^[0-9a-f]{12}$")
     self.assertEqual(self.load()["edited"]["ssh_port"], 22001)
     self.assertFalse(self.load()["edited"]["autostart"])

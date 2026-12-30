@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import re
 import secrets
 import subprocess
@@ -71,14 +72,16 @@ class Application:
       raise ProjectError("割り当て可能な SSH ポートがありません。")
     return replace(project, id=identity, ssh_port=port)
 
-  @staticmethod
-  def ssh_config(project: Project) -> None:
-    print(f"""Host {project.name}
-  HostName 127.0.0.1
-  Port {project.ssh_port}
-  User developer
-  ProxyJump oci-dev
-  HostKeyAlias common-dev-{project.id}""")
+  def connect(self, host: str) -> None:
+    """Become a connection to the SSH server of a project, for the ProxyCommand of the PCs."""
+    name = re.sub(r"^rdet?-", "", host)
+    self.check_mount()
+    # Not locked: the file is replaced as a whole, and an operation on another project may take minutes.
+    project = self.get(self.registry.load(), name)
+    if project.ssh_port is None or not self.runtime.is_running(project):
+      raise ProjectError(f"プロジェクト {name} は停止中です。ホストで dev-operator start {name} を実行してください。")
+    # -N passes the end of the input on. Without it, nc would outlive a connection that was cut.
+    os.execvp("nc", ["nc", "-N", "127.0.0.1", str(project.ssh_port)])
 
   @staticmethod
   def get(projects: dict[str, Project], name: str, *, include_deleted: bool = False) -> Project:
@@ -163,7 +166,7 @@ class Application:
         self.try_rebuild_viewer(projects)
     if show_ssh:
       for target in targets:
-        self.ssh_config(target)
+        print(f"接続: ssh rde-{target.name}（Tailscale を通るときは ssh rdet-{target.name}）")
         if published:
           print(f"# tailnet: ホストの tailnet 名のポート {target.ssh_port} でも、このコンテナに直接接続できます。")
           if self.viewer is not None:
@@ -307,6 +310,8 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
     target = commands.add_parser(command, help=help_text).add_mutually_exclusive_group(required=True)
     target.add_argument("name", nargs="?", metavar="プロジェクト名")
     target.add_argument("--all", action="store_true", help="対象プロジェクトをまとめて操作します。")
+  connect = commands.add_parser("connect", help="標準入出力を開発コンテナの SSH につなぎます（PC の ~/.ssh/config の ProxyCommand 用）。")
+  connect.add_argument("name", metavar="接続名", help="rde-<プロジェクト名> か rdet-<プロジェクト名>")
   autostart = commands.add_parser("autostart", help="一括起動の対象を設定します。")
   autostart.add_argument("name", metavar="プロジェクト名")
   autostart.add_argument("enabled", choices=("on", "off"))
@@ -322,6 +327,8 @@ def main(argv: Sequence[str] | None = None, app: Application | None = None) -> i
   try:
     if args.command == "update":
       update(no_cache=args.no_cache)
+    elif args.command == "connect":
+      app.connect(args.name)
     elif args.command == "github-list":
       app.github_list(args.name)
     elif args.command == "github-token":

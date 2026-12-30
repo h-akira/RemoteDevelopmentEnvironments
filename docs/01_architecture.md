@@ -31,11 +31,11 @@ VM はパブリックサブネットに置き、公開 IPv4 を割り当てる�
 | 操作 | 接続先 |
 |---|---|
 | プロジェクトを管理する | `ssh oci-dev` でホストに `dev-admin` として入り、`dev-operator` を実行する |
-| プロジェクトを開発する | `ssh sample-project` または VS Code の Remote - SSH で、対象コンテナの `/workspace` を開く |
+| プロジェクトを開発する | `ssh rde-sample-project` または VS Code の Remote - SSH で、対象コンテナの `/workspace` を開く |
 | 開発アプリを確認する | VS Code のポート転送か、`make tunnel` が張る SSH トンネルで、コンテナ内の 8080 などをローカルへ転送する |
 | 作業中のファイルをブラウザで見る | `make viewer` が張る SSH トンネルで、ホストの Caddy に接続する |
 
-開発用 SSH は、ホストを `ProxyJump` に指定し、ホストのループバックに割り当てた `22001`〜`22999` のポートから各コンテナの `sshd` に接続する。コンテナごとに Docker の専用ブリッジネットワークを使う。プロジェクト同士の直接通信、コンテナからホストの TCP 22、OCI のインスタンスメタデータ、tailnet への通信を遮断する。
+各コンテナの `sshd` には、ホストのループバックの `22001`〜`22999` のポートを1つずつ割り当てる。PC は `rde-<プロジェクト名>` という名前で接続し、`ProxyCommand` でホストの `dev-operator connect` を実行する。`dev-operator` が名前からポートを調べてつなぐので、PC の SSH 設定は、プロジェクトの数によらず1つで足りる（[ADR 015](adr/015_connect-by-project-name.md)）。コンテナごとに Docker の専用ブリッジネットワークを使う。プロジェクト同士の直接通信、コンテナからホストの TCP 22、OCI のインスタンスメタデータ、tailnet への通信を遮断する。
 
 ### 外出先からの接続（Tailscale）
 
@@ -57,9 +57,10 @@ flowchart LR
 | 接続 | 方法 |
 |---|---|
 | ホストに入る | tailnet 名の 22 番。自宅からと同じ鍵で `dev-admin` として入る |
-| 開発コンテナに入る、ファイルを SFTP で見る | tailnet 名の `22001`〜`22999`。踏み台なしで対象コンテナの `sshd` に届く。今までどおりホストを `ProxyJump` にしてもよい |
+| PC から開発コンテナに入る | `rdet-<プロジェクト名>`。ホストに tailnet 名で入り、`dev-operator connect` でつなぐ |
+| スマホから開発コンテナに入る、ファイルを SFTP で見る | tailnet 名の `22001`〜`22999`。ホストの SSH を通らずに、対象コンテナの `sshd` に届く |
 
-- Tailscale を通る接続の名前は、先頭に `ts-` を付ける。ホストの tailnet での名前は `ts-oci-dev`、端末の SSH 設定の名前は `ts-oci-dev` と `ts-<プロジェクト名>` とする。自宅からの直接の接続は `oci-dev` と `<プロジェクト名>` のままで、名前から経路がわかる。慣習であり、`dev-operator` は `ts-` で始まるプロジェクト名を拒まない。
+- 接続の名前から経路がわかるようにする。ホストは、自宅から直接なら `oci-dev`、Tailscale を通るなら `ts-oci-dev`（tailnet での名前も同じ）とする。開発コンテナは、自宅から直接なら `rde-<プロジェクト名>`、Tailscale を通るなら `rdet-<プロジェクト名>` とする。慣習であり、`dev-operator` は `rde-` や `rdet-` で始まるプロジェクト名を拒まない。
 - Tailscale はホストだけに入れる。tailnet に参加するための状態はホストの root だけが持ち、開発コンテナには置かない。
 - ホストは人が一度 `tailscale up` でログインして参加させる。認証キーはリポジトリにも Object Storage にも置かない。
 - SSH の認証は Tailscale SSH を使わず、今の `sshd` と鍵のままにする。tailnet に入れても、鍵がなければログインできない。
@@ -102,7 +103,7 @@ flowchart LR
 シェル、エディタ、tmux の設定は `ansible/files/container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
 イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 2 GiB、CPU 0.75 コア相当、PID 512 とする。
 
-`dev-operator` はホスト上で動く Python の CLI で、サブコマンドの引数に `argparse` を使う。`/srv/dev-data/projects.yaml` をマスター YAML とし、プロジェクト名をキーに、固定のランダム ID、SSH ポート、一括起動の対象を示す `autostart` を記録する。`dev-operator create` は `autostart: true` で登録し、コンテナを起動して SSH 設定を表示する。`dev-operator list` では YAML の設定と実際の稼働状態を確認できる。
+`dev-operator` はホスト上で動く Python の CLI で、サブコマンドの引数に `argparse` を使う。`/srv/dev-data/projects.yaml` をマスター YAML とし、プロジェクト名をキーに、固定のランダム ID、SSH ポート、一括起動の対象を示す `autostart` を記録する。`dev-operator create` は `autostart: true` で登録し、コンテナを起動して接続名を表示する。`dev-operator list` では YAML の設定と実際の稼働状態を確認できる。
 
 | コマンド | 動作 |
 |---|---|
@@ -112,6 +113,7 @@ flowchart LR
 | `dev-operator recreate <名前>` / `--all` | 現在の共通イメージでコンテナを作り直す。稼働状態、作業データ、開発ツールの状態、SSH ホスト鍵は保つ |
 | `dev-operator update` | バケットから取得し、Ansible で共通イメージとホストの設定を更新する。稼働中のコンテナはそのまま動く |
 | `dev-operator autostart <名前> on` / `off` | `autostart` を変更する。設定は次回の一括起動と VM 起動で使う |
+| `dev-operator connect <接続名>` | 標準入出力を、対象の開発コンテナの `sshd` につなぐ。PC の SSH 設定の `ProxyCommand` が使う |
 | `dev-operator viewer` | ファイルをブラウザで見るための Caddy を、今のマスター YAML で作り直す |
 | `dev-operator github-token <名前>` / `github-list` | プロジェクトが使う GitHub のトークンを登録する、確かめる。[GitHub 設計](03_github-design.md) |
 | `dev-operator delete <名前>` | コンテナと専用ネットワークを削除し、YAML のレコードを削除済みにする。保存した GitHub のトークンも消す。作業データ、開発ツールの状態、バックアップは保持する |
@@ -155,6 +157,8 @@ flowchart LR
 |---|---|---|
 | Claude Code | `/etc/claude-code/CLAUDE.md` | ホストの `/etc/common-dev/claude-code/` を、読み取り専用でマウントする |
 | Codex | `~/.codex/AGENTS.md` | `/etc/claude-code/CLAUDE.md` へのシンボリックリンク |
+
+Codex が自分で作るサンドボックスは使わない。共通イメージの `/etc/codex/config.toml` で、`sandbox_mode = "danger-full-access"` を既定にする。プロジェクトの `~/.codex/config.toml` があれば、そちらが優先される（[ADR 016](adr/016_disable-codex-sandbox.md)）。
 
 `~/.claude/CLAUDE.md` には何も置かず、利用者が自分の好みを書く場所として空けておく。
 

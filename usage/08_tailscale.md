@@ -21,14 +21,14 @@ flowchart LR
 
 ## 名前の付け方
 
-Tailscale を通る接続の名前は、先頭に `ts-` を付けます。どちらの経路を通るかが、名前でわかります。
+どちらの経路を通るかが、名前でわかるようにしています。
 
 | 経路 | ホスト | 開発コンテナ | ブラウザ |
 |---|---|---|---|
-| 自宅から直接 | `oci-dev` | `sample-project` | [`make viewer`](04_development.md#作業中のファイルをブラウザで見る) |
-| Tailscale | `ts-oci-dev` | `ts-sample-project` | `http://ts-oci-dev:23000/` |
+| 自宅から直接 | `oci-dev` | `rde-sample-project` | [`make viewer`](04_development.md#作業中のファイルをブラウザで見る) |
+| Tailscale | `ts-oci-dev` | `rdet-sample-project` | `http://ts-oci-dev:23000/` |
 
-紛れないように、`ts-` で始まるプロジェクトは作りません。
+紛れないように、`rde-` や `rdet-` で始まるプロジェクトは作りません。
 
 ## アカウントと許可の設定
 

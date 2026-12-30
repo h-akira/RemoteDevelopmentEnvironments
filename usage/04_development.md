@@ -1,14 +1,14 @@
 # プロジェクトで開発する
 
-プロジェクトの作成時に追加した接続名を使います。以下では `sample-project` に接続します。停止中の場合は、先に[ホストでプロジェクトを起動](03_project_management.md#プロジェクトを起動停止する)します。
+開発コンテナには、`rde-<プロジェクト名>` という名前で入ります。以下では `rde-sample-project` に接続します。外出先の PC から Tailscale を通るときは、`rdet-sample-project` に読み替えます。停止中の場合は、先に[ホストでプロジェクトを起動](03_project_management.md#プロジェクトを起動停止する)します。
 
 ## VS Code で開く
 
 1. ローカルの VS Code に **Remote - SSH** 拡張機能を入れます。
-2. コマンドパレットの `Remote-SSH: Connect to Host...` で `sample-project` を選びます。
+2. コマンドパレットの `Remote-SSH: Connect to Host...` を選び、`rde-sample-project` と入力します。`Host rde-*` は1つずつの名前を持たないので、一覧には出ません。
 3. 接続先でフォルダー `/workspace` を開きます。VS Code のターミナルも接続先の開発コンテナで開きます。
 
-ターミナルだけで作業する場合は、ローカルで `ssh sample-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
+ターミナルだけで作業する場合は、ローカルで `ssh rde-sample-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
 
 作業ファイルは `/workspace` に置きます。[GitHub を使う場合](05_github.md)も、作業ツリーを `/workspace` 配下に置きます。
 
@@ -56,6 +56,8 @@ docker compose up -d
 
 同じ共有ボリュームでコンテナや VM を再作成すると、会話履歴、設定、ファイルに保存した有効なログインを引き継げます。ログインが失効した場合は再認証します。認証ファイルは各ツールの保存先に置き、Git の作業ツリーは `/workspace` に置きます。
 
+どちらのツールが実行するコマンドも、開発コンテナの中ならどこでも読み書きできます。ほかのプロジェクトと VM には届きません。Codex 自身のサンドボックスは開発コンテナの中では動かないので、使わない設定（`sandbox_mode = "danger-full-access"`）を既定にしています。`~/.codex/config.toml` に別の値を書くと、そちらが優先されます。
+
 どちらのツールも、GitHub の使い方や、作り直すと消える場所などを書いた共通の指示を、最初から読みます。自分で指示を足すときは、次の場所に書きます。
 
 | 書きたいこと | 場所 |
@@ -83,19 +85,19 @@ VS Code でも、ターミナルだけでも開けます。どちらも、アプ
 開発コンテナでアプリを起動してから、ローカルの PC のリポジトリ直下で実行します。
 
 ```sh
-make tunnel PROJECT=sample-project PORT=8080
+make tunnel PROJECT=rde-sample-project PORT=8080
 ```
 
 動いている間、ローカルのブラウザで `http://localhost:8080/` を開けます。終わるときは `Ctrl+C` を押します。裏では、次と同じ SSH トンネルを張っています。リポジトリの無い PC では、これを直接実行します。
 
 ```sh
-ssh -N -L 8080:localhost:8080 sample-project
+ssh -N -L 8080:localhost:8080 rde-sample-project
 ```
 
 `Address already in use` と表示されたら、ローカルの 8080 番が使用中です。2つのプロジェクトの 8080 番を同時に開くときも同じです。`-L` の最初の数字がローカルのポートなので、2つ目は別の番号にして、`http://localhost:8081/` を開きます。
 
 ```sh
-ssh -N -L 8081:localhost:8080 topic-project
+ssh -N -L 8081:localhost:8080 rde-topic-project
 ```
 
 ## 作業中のファイルをブラウザで見る

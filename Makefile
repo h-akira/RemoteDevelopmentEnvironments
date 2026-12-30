@@ -70,7 +70,7 @@ viewer:
 
 # Open an application that runs in a development container on the same port of this PC.
 tunnel:
-	@test -n "$(PROJECT)" && test -n "$(PORT)" || { echo "make tunnel PROJECT=<プロジェクト名> PORT=<ポート番号> と指定してください。" >&2; exit 1; }
-	@$(call require_ssh,$(PROJECT),developer,usage/03_project_management.md)
+	@test -n "$(PROJECT)" && test -n "$(PORT)" || { echo "make tunnel PROJECT=rde-<プロジェクト名> PORT=<ポート番号> と指定してください。" >&2; exit 1; }
+	@$(call require_ssh,$(PROJECT),developer,usage/02_ssh_connection.md)
 	@echo "ブラウザで http://localhost:$(PORT)/ を開いてください。終わるときは Ctrl+C を押します。"
 	@$(call open_tunnel,$(PORT),localhost:$(PORT),$(PROJECT))

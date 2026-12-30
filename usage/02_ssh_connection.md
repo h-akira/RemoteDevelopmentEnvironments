@@ -30,4 +30,18 @@ ssh oci-dev
 
 接続した直後は、ホスト上で `cloud-init status --wait` を実行して初回設定の完了を確認します。`findmnt /srv/dev-data` でデータボリュームのマウントを確認したあと、[プロジェクトを作成](03_project_management.md#プロジェクトを作る)できます。初回設定では共通イメージも作るため、完了まで時間がかかります。エラーが出た場合は、ホストで `sudo journalctl -u cloud-final -u dev-data.service` を確認し、原因を解消してから[初回設定を再実行](07_update_environment.md#うまくいかないとき)します。
 
+## 開発コンテナに入る設定を足す
+
+開発コンテナには、`rde-<プロジェクト名>` という名前で入ります。ローカルの `~/.ssh/config` に、次を1回だけ追加します。`IdentityFile` には、`Host oci-dev` と同じ秘密鍵のパスを入れます。
+
+```sshconfig
+Host rde-*
+  User developer
+  ProxyCommand ssh oci-dev dev-operator connect %n
+  IdentityFile <ローカルの秘密鍵ファイルのパス>
+  IdentitiesOnly yes
+```
+
+プロジェクトを増やしても、この設定は直しません。どのコンテナにつなぐかは、ホストの `dev-operator` が名前から調べます。次は、[プロジェクトを作ります](03_project_management.md#プロジェクトを作る)。
+
 自宅の外から接続するとき、ほかの PC やスマホを足すときは、[外出先から接続する準備](08_tailscale.md)に進みます。

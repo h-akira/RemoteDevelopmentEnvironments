@@ -27,15 +27,11 @@ Tailscale アプリのスイッチを入れてから、Termius で操作しま�
 | 登録名 | Address | Port | Username | Key |
 |---|---|---|---|---|
 | `ts-oci-dev` | `ts-oci-dev` | 22 | `dev-admin` | 作った鍵 |
-| `ts-<プロジェクト名>`（例：`ts-sample-project`） | `ts-oci-dev` | プロジェクトの SSH ポート（例：22001） | `developer` | 作った鍵 |
+| `rdet-<プロジェクト名>`（例：`rdet-sample-project`） | `ts-oci-dev` | プロジェクトの SSH ポート（例：22001） | `developer` | 作った鍵 |
 
 プロジェクトの SSH ポートは、ホストで `dev-operator list` を実行すると確認できます。`ts-oci-dev` という名前で届かないときは、Tailscale アプリに表示される `100.` で始まる IP アドレスを Address に入れます。
 
-初回の接続では、ホスト鍵の指紋の確認が出ます。正しい指紋は、ホストで次を実行すると表示されます。`<ID>` は `dev-operator list` の ID 列の値です。ホスト自身（ポート 22）の指紋は、[初回の SSH 接続](02_ssh_connection.md)で照合したものと同じです。
-
-```sh
-sudo ssh-keygen -lf /srv/dev-data/ssh-host-keys/<ID>/ssh_host_ed25519_key.pub
-```
+初回の接続では、ホスト鍵の指紋の確認が出ます。正しい指紋は、[ホストで表示できます](03_project_management.md#プロジェクトの指紋を確かめる)。ホスト自身（ポート 22）の指紋は、[初回の SSH 接続](02_ssh_connection.md)で照合したものと同じです。
 
 ### コマンドを打つ（Codex など）
 

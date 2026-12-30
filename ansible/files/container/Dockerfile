@@ -78,8 +78,10 @@ USER root
 # System-wide defaults leave ~/.gitconfig to each developer.
 RUN git config --system init.defaultBranch main \
     && git config --system pull.rebase false
+COPY codex-config.toml /etc/codex/config.toml
 COPY container-entrypoint.sh /usr/local/bin/container-entrypoint
-RUN chmod 0755 /usr/local/bin/container-entrypoint
+RUN chmod 0755 /usr/local/bin/container-entrypoint \
+    && chmod 0644 /etc/codex/config.toml
 WORKDIR /workspace
 EXPOSE 22
 ENTRYPOINT ["/usr/local/bin/container-entrypoint"]

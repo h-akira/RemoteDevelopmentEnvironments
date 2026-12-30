@@ -1,0 +1,3 @@
+# The development container is the sandbox. The one of Codex cannot start inside it.
+# ~/.codex/config.toml of each project has priority over this file.
+sandbox_mode = "danger-full-access"
