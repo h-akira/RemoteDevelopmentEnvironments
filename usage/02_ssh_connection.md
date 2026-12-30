@@ -4,7 +4,7 @@
 
 ## 接続先を確認する
 
-`make apply` または `make outputs` で表示された `public_ipv4` をコピーします。OCI コンソールの「コンピュート」→「インスタンス」→ 対象 VM の「インスタンス・アクセス」欄でも確認できます。 [OCI の接続手順](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/connect-to-linux-instance.htm)
+`make apply` または `make outputs` で表示された `public_ipv4` をコピーします。`make` には[OCI へのログイン](01_environment_setup.md#1-oci-にログインして設定を用意する)が要ります。OCI コンソールの「コンピュート」→「インスタンス」→ 対象 VM の「インスタンス・アクセス」欄でも確認できます。 [OCI の接続手順](https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/connect-to-linux-instance.htm)
 
 ## ローカルの SSH 設定に追加する
 

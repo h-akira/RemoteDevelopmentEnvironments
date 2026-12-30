@@ -12,6 +12,18 @@ export OCI_CLI_PROFILE=common-dev
 export OCI_CLI_AUTH=security_token
 ```
 
+2つの `export` は、新しいターミナルを開くたびに実行します。無いと、OCI CLI は `DEFAULT` という別のプロファイルを使います。1回だけ指定するなら、`make` の後ろに書いても同じです。このガイドの、OCI を使う `make` のすべてで使えます。
+
+```sh
+make outputs OCI_CLI_PROFILE=common-dev OCI_CLI_AUTH=security_token
+```
+
+`make` が `This CLI session has expired` と表示して止まったら、ログインの期限が切れています。もう一度ログインしてから、同じ `make` を実行します。期限は `oci session validate --profile common-dev` で確かめられます。
+
+```sh
+oci session authenticate --profile-name common-dev
+```
+
 リポジトリ内の次の場所に、それぞれ Terraform 標準の `terraform.tfvars.json` を作ります。値は自分の環境に合わせます。 [Terraform の変数ファイル](https://developer.hashicorp.com/terraform/language/values/variables#variable-definition-files)
 
 `terraform/env/personal/stateful/terraform.tfvars.json` にはリージョンと永続基盤の設定を入れます。`tenancy_ocid` には OCI のルートコンパートメントの OCID を指定します。以下は東京リージョンでの設定例です。`availability_domain` には、次のコマンドで表示される `name` のうち、使用する可用性ドメインの名前を接頭辞から末尾まで指定します。 [可用性ドメインの一覧](https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/iam/availability-domain/list.html)

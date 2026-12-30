@@ -60,9 +60,12 @@ class Oci:
     self.prefix = ("oci", "--region", config.region, "--output", "json")
 
   def run(self, args: Sequence[str], *, service: str = "resource-manager") -> bytes:
-    result = subprocess.run([*self.prefix, service, *args], capture_output=True)
+    # Without input a question of the CLI, such as the one about an expired session, fails with its message.
+    # It would wait unseen otherwise, because the output is captured.
+    result = subprocess.run([*self.prefix, service, *args], stdin=subprocess.DEVNULL, capture_output=True)
     if result.returncode != 0:
-      details = result.stderr.decode(errors="replace").strip()
+      # The CLI writes that a session has expired, and its question, to the standard output.
+      details = b"\n".join((result.stdout, result.stderr)).decode(errors="replace").strip()
       status = re.search(r'"status"\s*:\s*(\d+)', details)
       raise OciCommandError(
         f"OCI CLI の {shlex.join(args[:2])} が失敗しました。\n{details}",

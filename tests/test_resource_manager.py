@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -282,6 +284,23 @@ class ResourceManagerTests(unittest.TestCase):
     with self.assertRaisesRegex(rm.WorkflowError, "変わった"), patch("builtins.input", side_effect=confirm):
       self.app.destroy()
     self.assertFalse(any(call[:2] == ("job", "create-destroy-job") for call in self.oci.calls))
+
+  def test_question_of_the_cli_fails_instead_of_waiting(self) -> None:
+    # Like the CLI with an expired session: it explains and asks on the standard output.
+    question = "import sys; print('This CLI session has expired'); sys.exit(0 if sys.stdin.readline() else 1)"
+    oci = rm.Oci(rm.Config.load(self.root))
+    oci.prefix = (sys.executable, "-c", question)
+    reader, writer = os.pipe()
+    terminal = os.dup(0)
+    try:
+      os.write(writer, b"y\n")
+      os.dup2(reader, 0)
+      with self.assertRaisesRegex(rm.OciCommandError, "session has expired"):
+        oci.request("stack", "list")
+    finally:
+      os.dup2(terminal, 0)
+      for descriptor in (terminal, reader, writer):
+        os.close(descriptor)
 
   def test_failed_destroy_hides_stale_public_address(self):
     self.stateful_apply()

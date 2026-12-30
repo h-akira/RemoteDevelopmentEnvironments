@@ -24,7 +24,7 @@ docker build -t rde-workspace:preview ansible/files/container
 
 ### 2. 配布元に反映する
 
-ローカルで実行します。
+ローカルで実行します。[OCI へのログイン](01_environment_setup.md#1-oci-にログインして設定を用意する)が要ります。
 
 ```sh
 make sync
