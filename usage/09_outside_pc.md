@@ -22,31 +22,31 @@ sudo tailscale up
 
 ## 2. 鍵を用意して登録する
 
-すでに SSH の鍵があれば、それを使えます。ECDSA など、種類は問いません。下の `id_ed25519` を、自分の鍵の名前に読み替えます。
+すでに SSH の鍵があれば、それを使えます。ECDSA など、種類は問いません。`<ローカルの秘密鍵ファイルのパス>` には、自分の鍵のパス（`.pub` の付かないほう）を入れます。
 
 PC のターミナルで、公開鍵を表示します。`No such file or directory` と出たら、`ssh-keygen -t ed25519` で鍵を作ってから、もう一度実行します。
 
 ```sh
-cat ~/.ssh/id_ed25519.pub
+cat <ローカルの秘密鍵ファイルのパス>.pub
 ```
 
-表示された1行を、[端末の公開鍵を登録する](08_tailscale.md#端末の公開鍵を登録する)の手順で登録します。`.pub` の付かない `id_ed25519` は秘密鍵なので、送りません。
+表示された1行を、[端末の公開鍵を登録する](08_tailscale.md#端末の公開鍵を登録する)の手順で登録します。`.pub` の付かないファイルは秘密鍵なので、送りません。
 
 ## 3. SSH の設定を書く
 
-PC の `~/.ssh/config` に、次を1回だけ書きます。
+PC の `~/.ssh/config` に、次を1回だけ書きます。`IdentityFile` には、手順 2 の鍵のパスを入れます。
 
 ```sshconfig
 Host ts-oci-dev
   HostName ts-oci-dev
   User dev-admin
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile <ローカルの秘密鍵ファイルのパス>
   IdentitiesOnly yes
 
 Host rdet-*
   User developer
   ProxyCommand ssh ts-oci-dev dev-operator connect %n
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile <ローカルの秘密鍵ファイルのパス>
   IdentitiesOnly yes
 ```
 
