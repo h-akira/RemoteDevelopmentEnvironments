@@ -25,6 +25,15 @@ VM の操作は、開発を一時中断するときや、OCI のコンピュー�
 
 ## VM を削除・置き換えする
 
+先に、同じシェイプの VM を作る空きが OCI にあるかを確かめます。古い VM を消してから新しい VM を作るので、空きが無いと、空くまで VM の無い状態になります。共有ボリュームのデータは残ります。`<可用性ドメイン名>` は、OCI コンソールの VM の詳細画面にあります。`ocpus` と `memoryInGBs` は、`terraform.tfvars.json` の値に合わせます。
+
+```sh
+oci compute compute-capacity-report create --compartment-id <テナンシの OCID> --availability-domain <可用性ドメイン名> \
+  --shape-availabilities '[{"instanceShape": "VM.Standard.A1.Flex", "instanceShapeConfig": {"ocpus": 1, "memoryInGBs": 6}}]'
+```
+
+`availability-status` が `AVAILABLE` なら空きがあります。`OUT_OF_HOST_CAPACITY` のときは、急がなければ消しません。
+
 作業を `/workspace` に保存し、編集やビルドを終えます。VM を置き換える場合は、ローカルの `make plan` で置き換えの対象を確認します。ホストに接続した状態で、次の順に実行します。いずれかが失敗した場合は原因を確認してから進みます。
 
 ```sh
