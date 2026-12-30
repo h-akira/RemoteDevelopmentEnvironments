@@ -10,7 +10,7 @@
 | ターミナルや VS Code で作業する、開発アプリや Markdown をローカルのブラウザで開く | [プロジェクトで開発する](04_development.md) |
 | 開発コンテナで push や PR の作成をする、GitHub のトークンを登録する | [開発コンテナで GitHub を使う](05_github.md) |
 | 開発コンテナのツールや設定を更新する | [VM を入れ替えずに更新する](07_update_environment.md) |
-| 開発を一時中断する、OCI の枠を空ける、仕様変更で VM を作り直す | [VM を停止・再開・作り直す](06_vm_operation.md) |
+| 開発を一時中断する、OCI の枠を空ける、OS を入れ直す、仕様変更で VM を作り直す | [VM を停止・再開・作り直す](06_vm_operation.md) |
 | 自宅の外から接続する準備をする、端末の公開鍵を足す・外す | [外出先から接続する準備（Tailscale）](08_tailscale.md) |
 | 外出先の MacBook などの PC から開発する | [外出先の PC から使う](09_outside_pc.md) |
 | 外出先の Android スマホから操作する、Markdown や HTML をブラウザで見る | [外出先のスマホから使う](10_outside_phone.md) |
