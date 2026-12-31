@@ -73,7 +73,7 @@ class OperatorTests(unittest.TestCase):
       with self.subTest(command=command), patch.object(runtime, "prepare_project", return_value=(self.root, self.root / "key")), patch.object(runtime, "inspect", side_effect=[container, {}]), patch.object(runtime, "docker") as docker, patch.object(runtime, "wait_for_ssh"):
         runtime.start(project)
         arguments = next(call.args for call in docker.call_args_list if call.args[0] == command)
-        for flag, value in (("--memory", "2g"), ("--memory-swap", "2g"), ("--cpus", "0.75"), ("--pids-limit", "512")):
+        for flag, value in (("--memory", "3g"), ("--memory-swap", "3g"), ("--cpus", "0.75"), ("--pids-limit", "512")):
           self.assertEqual(arguments[arguments.index(flag) + 1], value)
 
   def test_new_container_can_run_its_own_docker_without_privileges(self) -> None:

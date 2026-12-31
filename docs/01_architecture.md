@@ -101,7 +101,7 @@ flowchart LR
 | シェルと端末 | zsh（ログインシェル）、tmux、vim |
 
 シェル、エディタ、tmux の設定は `ansible/files/container/dotfiles/` で管理する。プラグインはイメージのビルド時に取得する。Claude Code と Codex は `developer` の `~/.local` に導入し、`sudo` なしで更新できる。
-イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 2 GiB、CPU 0.75 コア相当、PID 512 とする。
+イメージは VM 上で Dockerfile からビルドし、VM と同じ CPU アーキテクチャで実行する。各コンテナの上限はメモリ 3 GiB、CPU 0.75 コア相当、PID 512 とする。VM のメモリは 6 GB で、同時に重い作業をする開発コンテナは 1 つか 2 つと見込む。
 
 `dev-operator` はホスト上で動く Python の CLI で、サブコマンドの引数に `argparse` を使う。`/srv/dev-data/projects.yaml` をマスター YAML とし、プロジェクト名をキーに、固定のランダム ID、SSH ポート、一括起動の対象を示す `autostart` を記録する。`dev-operator create` は `autostart: true` で登録し、コンテナを起動して接続名を表示する。`dev-operator list` では YAML の設定と実際の稼働状態を確認できる。
 
