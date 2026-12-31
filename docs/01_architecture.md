@@ -160,6 +160,8 @@ flowchart LR
 
 Codex が自分で作るサンドボックスは使わない。共通イメージの `/etc/codex/config.toml` で、`sandbox_mode = "danger-full-access"` を既定にする。プロジェクトの `~/.codex/config.toml` があれば、そちらが優先される（[ADR 016](adr/016_disable-codex-sandbox.md)）。
 
+Claude Code が、コミットと PR に自分の署名（`Co-Authored-By` など）を付けないようにする。設定は、指示と同じディレクトリの `/etc/claude-code/managed-settings.json` に置く。Claude Code の設定の中で最も優先されるので、プロジェクトごとには変えられない。
+
 `~/.claude/CLAUDE.md` には何も置かず、利用者が自分の好みを書く場所として空けておく。
 
 `dev-operator` は、コンテナを作るときにリンクを確かめる。無ければ作り、別のファイルか別の場所へのリンクがあれば、中身を残したままエラーで止まる。`recreate` では、今のコンテナを消す前に確かめる。指示の変更は、稼働中のコンテナにも届く。

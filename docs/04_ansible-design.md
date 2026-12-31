@@ -33,7 +33,7 @@ flowchart LR
 | `site.yml`、`tasks/`、`requirements.txt` | 反映の手順と、Ansible のバージョン | 取得先の `/opt/common-dev-staging` から実行する |
 | `files/host/` | `dev-operator`、ホストのスクリプト、systemd のユニット、nginx の設定 | `/opt/common-dev/host/` |
 | `files/container/` | 共通イメージの定義 | `/opt/common-dev/container/` |
-| `files/claude-code/` | AI 向けの共通の指示 `CLAUDE.md` | `/etc/common-dev/claude-code/`。開発コンテナがこのディレクトリをマウントする |
+| `files/claude-code/` | AI 向けの共通の指示 `CLAUDE.md` と、Claude Code の共通の設定 `managed-settings.json` | `/etc/common-dev/claude-code/`。開発コンテナがこのディレクトリをマウントする |
 | `files/viewer/` | ファイルをブラウザで見るための Caddy の設定と、Markdown のページの HTML・CSS・JavaScript | `/etc/common-dev/viewer/`。Caddy のコンテナがこのディレクトリをマウントする |
 | `files/authorized_keys` | 接続する端末の公開鍵の一覧。Git に入れない | 下の「公開鍵の管理」 |
 

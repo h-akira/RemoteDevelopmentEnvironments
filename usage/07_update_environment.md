@@ -7,6 +7,7 @@
 | 開発コンテナのツール、zsh・vim・tmux の設定 | `ansible/files/container/` | このページの手順 |
 | `dev-operator` などホストの処理、ホストの設定の Ansible | `ansible/files/host/`、`ansible/tasks/` | このページの手順 1〜3 |
 | AI 向けの共通の指示 | `ansible/files/claude-code/CLAUDE.md` | このページの手順 2・3。稼働中の開発コンテナにも届き、AI は次に起動したときに読む |
+| Claude Code の共通の設定（コミットと PR に署名を付けないなど） | `ansible/files/claude-code/managed-settings.json` | このページの手順 2・3。稼働中の開発コンテナにも届く |
 | ブラウザでファイルを見るときの表示（Caddy の設定、Markdown の見た目） | `ansible/files/viewer/` | このページの手順 2・3 |
 | SSH 公開鍵の追加と削除 | `ansible/files/authorized_keys` | [端末の公開鍵を登録する](08_tailscale.md#端末の公開鍵を登録する) |
 | Claude Code、Codex などを新しいバージョンにする | なし | [ツールを最新バージョンにする](#ツールを最新バージョンにする) |

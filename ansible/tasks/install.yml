@@ -28,7 +28,7 @@
 
 # Containers mount this directory. It is outside /opt/common-dev, which is replaced as a whole:
 # a running container would keep showing the old directory.
-- name: Create the directory of the instructions for the AI agents
+- name: Create the directory of the instructions and settings for the AI agents
   ansible.builtin.file:
     path: /etc/common-dev/claude-code
     state: directory
@@ -36,14 +36,17 @@
     group: root
     mode: "0755"
 
-- name: Write the instructions for the AI agents
+- name: Write the instructions and settings for the AI agents
   ansible.builtin.copy:
-    src: "{{ install_dir }}/claude-code/CLAUDE.md"
-    dest: /etc/common-dev/claude-code/CLAUDE.md
+    src: "{{ install_dir }}/claude-code/{{ item }}"
+    dest: "/etc/common-dev/claude-code/{{ item }}"
     remote_src: true
     owner: root
     group: root
     mode: "0644"
+  loop:
+    - CLAUDE.md
+    - managed-settings.json
 
 - name: Create the directory of the viewer
   ansible.builtin.file:

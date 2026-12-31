@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd "$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 "${PYTHON:-env/bin/python}" - <<'PY'
+import json
 import os
 import re
 import shlex
@@ -45,7 +46,8 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
   (public_keys / "authorized_keys").write_text(identity.with_suffix(".pub").read_text())
   instructions = data / "claude-code"
   instructions.mkdir()
-  (instructions / "CLAUDE.md").write_text((root / "ansible/files/claude-code/CLAUDE.md").read_text())
+  for name in ("CLAUDE.md", "managed-settings.json"):
+    (instructions / name).write_text((root / "ansible/files/claude-code" / name).read_text())
   tag = f"common-dev-ssh-smoke:{uuid.uuid4().hex[:12]}"
   registry = Registry(data)
   # Docker Desktop has no sysbox-runc. The Docker inside is checked on the VM, by container_docker_check.sh.
@@ -111,6 +113,9 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     shared = (instructions / "CLAUDE.md").read_text().strip()
     assert ssh(first, "cat /etc/claude-code/CLAUDE.md") == shared
     assert ssh(first, "cat ~/.codex/AGENTS.md") == shared
+    # Claude Code signs neither commits nor pull requests.
+    settings = json.loads(ssh(first, "cat /etc/claude-code/managed-settings.json"))
+    assert settings["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
     assert ssh(first, "sudo -n touch /etc/claude-code/x 2>/dev/null || echo refused") == "refused"
     assert "作り直しても残るのは" in ssh(first, "cd /workspace && ~/.local/bin/codex debug prompt-input hello")
     # Ansible replaces the file. A running container shows the new one.
