@@ -72,4 +72,5 @@ dev-operator update --no-cache
 |---|---|
 | `dev-operator` がない（初回設定が途中で失敗した） | ホストで `sudo common-dev-apply` を実行する。途中まで済んだ処理があっても再実行できる。原因は `/var/log/cloud-init-output.log` で調べる |
 | `Waiting for access to the source bucket` が続く | VM の読み取り権限が有効になるのを待っている。環境を作った直後は時間がかかることがある |
+| 開発コンテナで `Transport endpoint is not connected` と出る、`dev-operator` が `Docker の exec に失敗しました` と出す | 稼働中に Sysbox が再起動した可能性がある。ホストの `systemctl show -p ActiveEnterTimestamp sysbox-mgr` が、開発コンテナの起動より後なら当てはまる。`dev-operator recreate <プロジェクト名>` で作り直す。[消えるもの](03_project_management.md#コンテナを作り直す)がある。先に停止していた場合は、続けて `dev-operator start <プロジェクト名>` を実行する |
 | ディスクの空きが足りない | `df -h /` と `sudo docker system df` で確認する。古いイメージは、それを使うコンテナを `recreate` した後、次の更新で削除される |

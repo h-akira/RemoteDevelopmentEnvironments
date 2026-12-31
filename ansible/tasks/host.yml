@@ -41,6 +41,22 @@
     group: root
     mode: "0644"
 
+- name: Create the needrestart configuration directory
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep the automatic updates from restarting Sysbox
+  ansible.builtin.copy:
+    src: "{{ files_dir }}/host/needrestart.conf"
+    dest: /etc/needrestart/conf.d/common-dev.conf
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Download Sysbox
   ansible.builtin.get_url:
     url: https://github.com/nestybox/sysbox/releases/download/v0.7.2/sysbox-ce_0.7.2.linux_arm64.deb
