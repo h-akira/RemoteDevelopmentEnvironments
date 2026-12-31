@@ -8,6 +8,16 @@
 2. コマンドパレットの `Remote-SSH: Connect to Host...` を選び、`rde-sample-project` と入力します。`Host rde-*` は1つずつの名前を持たないので、一覧には出ません。
 3. 接続先でフォルダー `/workspace` を開きます。VS Code のターミナルも接続先の開発コンテナで開きます。
 
+拡張機能は接続先の開発コンテナに入るので、プロジェクトごとに要ります。どのプロジェクトでも使うものは、ローカルの VS Code の設定に書いておくと、接続したときに自動で入ります。コマンドパレットの `Preferences: Open User Settings (JSON)` で開くファイルに、拡張機能の ID を書きます。
+
+```json
+"remote.SSH.defaultExtensions": [
+  "anthropic.claude-code"
+]
+```
+
+ID は、VS Code の拡張機能の詳細画面で確かめられます。この設定は PC ごとに要ります。開発コンテナを作り直すと拡張機能は消えますが、次に接続したときに入り直します。拡張機能が使うメモリも、[開発コンテナの上限](#docker-を使う)に含まれます。詳しくは [VS Code の公式文書](https://code.visualstudio.com/docs/remote/ssh#_always-installed-extensions)を見てください。
+
 ターミナルだけで作業する場合は、ローカルで `ssh rde-sample-project` を実行します。接続後は `cd /workspace` で作業ディレクトリに移動します。
 
 作業ファイルは `/workspace` に置きます。[GitHub を使う場合](05_github.md)も、作業ツリーを `/workspace` 配下に置きます。
