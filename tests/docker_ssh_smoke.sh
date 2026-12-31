@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as folder:
     assert first.ssh_port != second.ssh_port
     for project in (first, second):
       limits = runtime.inspect("container", project)["HostConfig"]
-      assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (2**31, 2**31, 750000000, 512)
+      assert (limits["Memory"], limits["MemorySwap"], limits["NanoCpus"], limits["PidsLimit"]) == (4 * 2**30, 4 * 2**30, 750000000, 512)
     assert ssh(first, 'printf "%s" "$CLAUDE_CONFIG_DIR"') == "/home/developer/.claude"
     assert ssh(first, "cat ~/.codex/config.toml") == 'cli_auth_credentials_store = "file"'
     # Codex leaves the sandboxing to the container, unless the project says otherwise.
