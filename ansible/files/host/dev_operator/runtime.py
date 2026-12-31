@@ -13,7 +13,7 @@ from .registry import Project, ProjectError
 
 LABEL = "io.common-development.project-id"
 DEVELOPER_ID = 10001
-CONTAINER_LIMITS = ("--memory", "3g", "--memory-swap", "3g", "--cpus", "0.75", "--pids-limit", "512")
+CONTAINER_LIMITS = ("--memory", "4g", "--memory-swap", "4g", "--cpus", "0.75", "--pids-limit", "512")
 PROJECT_MOUNTS = (
   ("workspace", "/workspace"),
   ("claude", "/home/developer/.claude"),
