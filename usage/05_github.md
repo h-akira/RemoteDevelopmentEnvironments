@@ -34,7 +34,7 @@ git clone https://github.com/<所有者>/<リポジトリ>.git
 
 PR は、リポジトリのディレクトリで `gh pr create` を実行して作ります。複数のリポジトリがあるときも、`gh` は今いるディレクトリのリポジトリを使います。
 
-コミットの名前とメールアドレスは、プロジェクトごとに `git config --global user.name` と `user.email` で設定します。コンテナを作り直すと消えるので、残したいときは `--global` を付けずに、リポジトリごとに設定します。
+初めてコミットする前に、[git の名前とメールアドレス](91_initial_settings.md#git-の名前とメールアドレス)を設定します。
 
 `git remote -v` には `http://github.com/` と表示されます。`http` なのは VM の中の nginx までで、GitHub までは HTTPS で送られます。`git@github.com:` で始まる SSH の URL は使えません。
 
